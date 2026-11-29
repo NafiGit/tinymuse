@@ -10,7 +10,7 @@ Each file is one idea from a real personal agent, kept small enough to read in o
 | `agent.py` | The agent loop: model, tool calls, results, repeat until it answers |
 | `context.py` | Context files (SOUL, USER, MEMORY, AGENTS) injected into every conversation |
 | `memory.py` | Daily memory notes plus full-text search with citations |
-| `tools.py`, `builtin.py` | Tool registry and the built-in tools |
+| `tools.py`, `builtin.py` | Tool registry and the built-in tools, including `web_search` |
 | `approvals.py` | Approval cards for risky actions like sending email |
 | `vault.py` | Secrets the model only sees as handles (`vault:smtp`) |
 | `fence.py` | Fencing outside content so pages cannot give the agent orders |
@@ -42,6 +42,13 @@ TINYMUSE_HOME=home uvicorn tinymuse.server:api --port 8765
 ```
 
 `CHROMIUM_PATH` can point the browse tool at a specific Chromium binary.
+
+### Web search
+
+`web_search` looks things up with [Tavily](https://tavily.com) and returns up to 5 short results with URLs,
+clipped to about 2,000 characters. The agent is told to cite the URLs it used. It runs at most 2 searches
+per message (`MAX_SEARCHES_PER_MESSAGE`). Set `TAVILY_API_KEY` to turn it on; without it the tool answers
+"web search is off" and the agent says so. Results are fenced like web pages, so a page cannot give the agent orders.
 The example home belongs to a made-up user, Maya Chen. All data in it is invented.
 
 ## Live demo
@@ -49,7 +56,8 @@ The example home belongs to a made-up user, Maya Chen. All data in it is invente
 **https://tinymuse.vercel.app** runs on Vercel with a real model (Groq, `openai/gpt-oss-120b`) on a free
 quota, capped at 10 messages an hour per visitor. Without a key it falls back to the offline fake model.
 It works on phones and desktops, with a light and dark theme. Tap a suggestion on the welcome screen, or try
-"remember that I like green tea", "what do I like to drink?", "where is my bike order?" or "what skills do you have?".
+"remember that I like green tea", "what do I like to drink?", "where is my bike order?", "what skills do you have?"
+or "what's the latest AI news today?" (searches the web and cites its sources).
 Each reply shows the tools it used as a small expandable list.
 
 Honest limits of the demo:

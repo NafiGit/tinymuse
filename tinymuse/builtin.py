@@ -108,3 +108,56 @@ def schedule_job(cron, task, ctx):
 def skill_search(query, ctx):
     from .skills import search
     return search(ctx["app"].home / "skills", query)
+
+
+MAX_SEARCHES_PER_MESSAGE = int(os.environ.get("MAX_SEARCHES_PER_MESSAGE", "2"))
+SEARCH_CHARS = 2000  # total size of what goes back to the model
+
+
+def _searches_this_turn(chat):
+    """web_search calls since the user's latest message (the current call included)."""
+    n = 0
+    for m in reversed(chat.messages):
+        if m["role"] == "user":
+            break
+        for c in m.get("tool_calls") or []:
+            if c["function"]["name"] == "web_search":
+                n += 1
+    return n
+
+
+@tool("Search the web for current information (news, recent events, prices, anything after your "
+      "training). Returns short snippets with URLs; cite the URLs you use.", query="what to search for")
+def web_search(query, ctx):
+    import httpx
+    key = os.environ.get("TAVILY_API_KEY", "").strip()
+    if not key:
+        return ("Web search is off: no TAVILY_API_KEY is set on this server. "
+                "Tell the user you can't look things up on the web here.")
+    if _searches_this_turn(ctx["chat"]) > MAX_SEARCHES_PER_MESSAGE:
+        return (f"Search limit reached ({MAX_SEARCHES_PER_MESSAGE} per message). "
+                "Answer with what you already found.")
+    query = " ".join(str(query).split())[:300]
+    if not query:
+        return "error: empty query"
+    r = httpx.post("https://api.tavily.com/search", timeout=20,
+                   headers={"Authorization": f"Bearer {key}"},
+                   json={"query": query, "max_results": 5, "search_depth": "basic"})
+    if r.status_code == 401:
+        return "Web search failed: the search key was rejected (HTTP 401)."
+    if r.status_code == 429:
+        return "Web search is rate limited right now (HTTP 429). Answer without it."
+    r.raise_for_status()
+    results = r.json().get("results") or []
+    if not results:
+        return "no results"
+    out, used = [], 0
+    per = SEARCH_CHARS // len(results)
+    for i, h in enumerate(results, 1):
+        snippet = " ".join(str(h.get("content", "")).split())
+        line = f"[{i}] {h.get('title', '').strip()}\n{h.get('url', '')}\n{snippet[:max(per - 120, 80)]}"
+        if used + len(line) > SEARCH_CHARS:
+            break
+        out.append(line)
+        used += len(line)
+    return "\n\n".join(out)

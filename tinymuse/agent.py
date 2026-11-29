@@ -17,6 +17,8 @@ from .vault import Vault, redact
 BASE_RULES = f"""You are a personal agent working for one user, on your own computer.
 Use tools to act. Search memory before answering questions about the user's past.
 Save durable facts the user shares with memory_write. Be brief.
+For news, recent events or anything that may have changed since your training, use web_search
+(at most 2 searches per message) and end the answer with the URLs you used.
 Risky tools (send_email and anything that sends, buys or deletes) show the user an approval card
 automatically. Call them directly; never ask for confirmation first with ask_options.
 Talk to the user directly as "you". When a sub-agent handoff arrives, pass its result on
@@ -150,7 +152,7 @@ class App:
         chat.emit("tool_result", name=call["name"], text=out[:600])
         if os.environ.get("FENCE", "1") == "0":  # experiment switch for the series, keep it on
             return out
-        return fence(f"tool:{call['name']}", out) if call["name"] in {"browse", "read_inbox"} else out
+        return fence(f"tool:{call['name']}", out) if call["name"] in {"browse", "read_inbox", "web_search"} else out
 
     def new_id(self):
         return uuid.uuid4().hex[:8]

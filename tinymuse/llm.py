@@ -81,6 +81,9 @@ class FakeModel:
             return "browse"
         if r.search(r"^(remember|note|save|don't forget|dont forget|keep in mind)\b|\bremember (that|this)\b|^(i (like|love|prefer|hate|am|live|work)|my (name|favou?rite|birthday)\b)", t):
             return "remember"
+        if (r.search(r"\b(latest|news|today|tonight|this (week|month|year)|current(ly)?|right now|search( the web| online| for)?|look up|google|who won|score|price of|weather|released?|announced?)\b", t)
+                and not r.search(r"\b(memory|about me|my |remember)", t)):
+            return "search"
         if r.search(r"\b(recall|what do you know|do you remember|what did i|what('s| is) my|who is|who's|what do i|about me|tell me about)\b", t) or t.endswith("?") and r.search(r"\b(i|my|me|lena|maya|sister)\b", t):
             return "recall"
         if r.search(r"^(hi|hey|hello|yo|hola|namaste|good (morning|evening|afternoon))\b", t):
@@ -117,6 +120,7 @@ class FakeModel:
     HELP = ("I'm running on a tiny offline stand-in model, so I understand a few kinds of request. Try:\n"
             "- \"remember that I like green tea\"\n- \"what do you know about me?\"\n"
             "- \"where is my bike order?\"\n- \"what skills do you have?\"\n"
+            "- \"search the latest AI news\" (needs a search key on the server)\n"
             "- \"email lena@example.com that I'm running late\" (shows the approval rule)")
 
     def chat(self, messages, tools=None):
@@ -181,12 +185,31 @@ class FakeModel:
             if "schedule_job" not in results:
                 return self._call("schedule_job", {"cron": "0 9 * * *", "task": text})
             return self._say(results["schedule_job"])
+        if kind == "search" and "web_search" in names:
+            if "web_search" not in results:
+                q = self._re.sub(r"(?i)^(please )?(search( the web| online)?( for)?|look up|google)\s*", "", text).strip(" ?.!")
+                return self._call("web_search", {"query": q or text})
+            return self._say(self._search_reply(results["web_search"]))
         if kind == "browse" and "browse" in names:
             if "browse" not in results:
                 url = self._re.search(r"https?://\S+", text)
                 return self._call("browse", {"url": url.group(0)})
             return self._say(results["browse"][:400])
         return self._say("I'm not sure what you mean. " + self.HELP)
+
+    def _search_reply(self, raw):
+        body = self._re.sub(r"</?untrusted[^>]*>", "", raw).strip()
+        if body.startswith(("Web search is off", "Web search failed", "Web search is rate", "Search limit", "error")):
+            return body.split(" Tell the user")[0]
+        if body == "no results":
+            return "The web search came back empty. Try different words."
+        hits = self._re.findall(r"\[(\d+)\] ([^\n]*)\n(https?://\S+)", body)
+        if not hits:
+            return body[:400]
+        lines = [f"- {title.strip() or url}  [{n}]" for n, title, url in hits[:3]]
+        srcs = [f"[{n}] {url}" for n, _, url in hits[:3]]
+        return ("Here's what the web says (I'm the offline stand-in model, so I only list the top results):\n"
+                + "\n".join(lines) + "\n\nSources:\n" + "\n".join(srcs))
 
     def _recall_reply(self, raw):
         if raw.strip() == "no matches":

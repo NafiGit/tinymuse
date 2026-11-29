@@ -118,9 +118,9 @@ const log = $('log'), scroller = $('scroll'), ta = $('t'), sendBtn = $('send');
 const SUGS = [
   ["Remember something", "remember that I like green tea", "Saves a fact to a markdown memory file"],
   ["Recall it", "what do I like to drink?", "Searches memory and cites the line"],
-  ["What do you know?", "what do you know about me?", "Reads Maya's memory"],
   ["Track my order", "where is my bike order?", "Runs the order-tracking skill"],
   ["Skills", "what skills do you have?", "Skills are markdown playbooks"],
+  ["Search the web", "what's the latest AI news today?", "Searches the web and cites sources"],
   ["Risky action", "email lena@example.com that I'm running late", "Shows the approval rule"],
 ];
 if (!SERVERLESS) $('fine').textContent = 'Running locally. Risky actions ask for your approval.';
@@ -159,9 +159,9 @@ function newTurn(text) {
 }
 const LABEL = {memory_write: 'Saved to memory', memory_search: 'Searched memory', skill_search: 'Looked up a skill',
   browse: 'Read a page', send_email: 'Tried to send an email', schedule_job: 'Tried to schedule a job',
-  spawn_subagent: 'Started a sub-agent', ask_options: 'Offered choices'};
+  spawn_subagent: 'Started a sub-agent', ask_options: 'Offered choices', web_search: 'Searched the web'};
 function argText(name, a) {
-  if (name === 'memory_write') return a.fact; if (name === 'memory_search' || name === 'skill_search') return a.query;
+  if (name === 'memory_write') return a.fact; if (name === 'memory_search' || name === 'skill_search' || name === 'web_search') return a.query;
   if (name === 'browse') return a.url; if (name === 'send_email') return `to ${a.to}: ${a.body}`;
   if (name === 'schedule_job') return `${a.cron} · ${a.task}`; return JSON.stringify(a);
 }
@@ -254,7 +254,8 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.datas
 async function loadDrawer() {
   const d = $('dbody');
   if (tab === 'about') {
-    d.innerHTML = `<div class="about"><p><b>tinymuse</b> is a personal AI agent in about 800 lines of Python: an agent loop, markdown memory with search, skills, approvals for risky tools, a secrets vault, sub-agents and a scheduler.</p>
+    d.innerHTML = `<div class="about"><p><b>tinymuse</b> is a personal AI agent in about 800 lines of Python: an agent loop, markdown memory with search, web search with cited sources, skills, approvals for risky tools, a secrets vault, sub-agents and a scheduler.</p>
+    <p><b>Tools:</b> memory_search, memory_write, web_search (up to 2 searches a message), skill_search, browse, ask_options, send_email (risky), schedule_job, spawn_subagent.</p>
     ${window.TM_REAL ? `<p>This public demo runs a real model (<b>${window.TM_MODEL || 'an OpenAI-compatible model'}</b>) on a free quota, capped at 10 messages an hour per visitor. It picks its own tools. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>` : `<p>This public demo runs a tiny <b>offline stand-in model</b> with no API key. It matches what you type to a tool, so it understands a handful of requests, not everything. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>`}
     <p>Code: <a href="https://github.com/NafiGit/tinymuse" target="_blank" rel="noopener">github.com/NafiGit/tinymuse</a><br>Series: <a href="https://blogllm.com/series/how-muse-works-and-how-to-build-one" target="_blank" rel="noopener">How Muse works, on BlogLLM</a></p>
     <p>Independent rebuild for learning. Not Meta's code.</p></div>`; return;
