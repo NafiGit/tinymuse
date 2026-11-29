@@ -1,0 +1,74 @@
+"""The built-in tools."""
+import json
+import threading
+from datetime import datetime
+from pathlib import Path
+
+from .tools import tool
+
+
+@tool("Search the user's memory files. Returns lines with citations.", query="words to look for")
+def memory_search(query, ctx):
+    hits, ms = ctx["app"].memory.search(query)
+    ctx["app"].stats.append({"memory_search_ms": ms, "hits": len(hits)})
+    return json.dumps(hits) if hits else "no matches"
+
+
+@tool("Save one durable fact about the user to memory.", fact="the fact, one sentence")
+def memory_write(fact, ctx):
+    return ctx["app"].memory.write(fact)
+
+
+@tool("Send an email from the user's account.", risky=True,
+      to="recipient address", subject="subject line", body="plain text body")
+def send_email(to, subject, body, ctx):
+    app = ctx["app"]
+    password = app.vault.resolve("vault:smtp")  # resolved here, never shown to the model
+    outbox = app.home / "outbox"
+    outbox.mkdir(exist_ok=True)
+    f = outbox / f"{datetime.now():%Y%m%d-%H%M%S}.eml"
+    f.write_text(f"To: {to}\nSubject: {subject}\n\n{body}\n")
+    # demo: a real build would call smtplib.SMTP_SSL(...).login(user, password)
+    return f"queued to {to} (saved {f.name}, auth with {len(password)}-char secret)"
+
+
+@tool("Show the user tappable reply options.", question="the question", options="options separated by |")
+def ask_options(question, options, ctx):
+    opts = [o.strip() for o in options.split("|") if o.strip()][:4]
+    ctx["chat"].emit("options", question=question, options=opts)
+    return "options shown; wait for the user's tap"
+
+
+@tool("Open a web page in the agent's browser and read its text.", url="https://...")
+def browse(url, ctx):
+    from .browser import open_page
+    page = open_page(url, ctx["app"].home / "shots")
+    ctx["chat"].emit("browser", url=url, title=page["title"], shot=page["shot"],
+                     login=page["needs_login"])
+    if page["needs_login"]:
+        ctx["chat"].emit("takeover", url=url,
+                         text="This page needs you to sign in. Open the live browser to take over.")
+        return "The page asks for a sign-in. A takeover card was shown to the user; wait for them."
+    return f"Title: {page['title']}\n\n{page['text']}"
+
+
+@tool("Start a background sub-agent on a self-contained task. Its result comes back later.",
+      task="everything the sub-agent needs to know")
+def spawn_subagent(task, ctx):
+    from .subagents import spawn
+    sid = spawn(ctx["app"], ctx["chat"], task)
+    return f"sub-agent {sid} started; its result will arrive as a handoff"
+
+
+@tool("Schedule a job. cron is a 5-field cron expression in the user's timezone.",
+      cron="e.g. '0 9 * * *'", task="what the job should do when it fires")
+def schedule_job(cron, task, ctx):
+    from .scheduler import add_job
+    job = add_job(ctx["app"], cron, task, ctx["chat"].id)
+    return f"job {job['id']} scheduled; next run {job['next']}"
+
+
+@tool("Find a skill (a markdown playbook) for a task.", query="the task")
+def skill_search(query, ctx):
+    from .skills import search
+    return search(ctx["app"].home / "skills", query)

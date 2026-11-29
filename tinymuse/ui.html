@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tinymuse</title>
+<style>
+:root{--bg:#0d0e14;--panel:#151722;--line:#2a2d3c;--text:#e6e4de;--muted:#9a98a2;--gold:#f0c94a}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh}
+aside{width:300px;border-right:1px solid var(--line);padding:16px;overflow:auto;background:var(--panel)}
+aside h3{font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin:18px 0 8px}
+pre.mem{white-space:pre-wrap;font-size:12px;background:#0f1018;border:1px solid var(--line);border-radius:8px;padding:10px;color:#cfcbbf}
+.job{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px}
+main{flex:1;display:flex;flex-direction:column}
+#log{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:72%;padding:10px 14px;border-radius:14px;line-height:1.45;white-space:pre-wrap;position:relative}
+.user{align-self:flex-end;background:#2b2a1c;border:1px solid #4a4420}
+.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.handoff,.job_message{align-self:flex-start;background:#121a22;border:1px dashed #3a6a8a;font-size:14px}
+.tag{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.chip{align-self:flex-start;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-family:ui-monospace,monospace}
+.card{align-self:flex-start;border:1px solid var(--gold);background:#1d1a0e;border-radius:12px;padding:12px 14px;max-width:72%}
+.card b{color:var(--gold)}.card pre{font-size:12px;white-space:pre-wrap;color:#d8d2bd}
+button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 12px;cursor:pointer;margin-right:6px}
+button.go{background:var(--gold);color:#1a1606;border-color:var(--gold)}
+.opts{align-self:flex-start;display:flex;gap:6px;flex-wrap:wrap}
+.react{position:absolute;right:-8px;bottom:-12px;font-size:14px}
+.shot{max-width:420px;border-radius:8px;border:1px solid var(--line);display:block;margin-top:6px}
+.pill{font-size:12px;border-radius:999px;padding:2px 8px;background:#1c2530;color:#8fc3e6}
+form{display:flex;gap:8px;padding:14px;border-top:1px solid var(--line)}
+input{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;font:inherit}
+</style></head><body>
+<aside><b style="color:var(--gold)">tinymuse</b><span style="color:var(--muted)"> &middot; your agent</span>
+<h3>Memory (latest files)</h3><div id="mem"></div><h3>Scheduled jobs</h3><div id="jobs"></div></aside>
+<main><div id="log"></div>
+<form id="f"><input id="t" placeholder="Message your agent" autocomplete="off"><button class="go">Send</button></form></main>
+<script>
+const log=document.getElementById('log');const chat='main';
+function el(cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=1e9;return d}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})}
+function render(e){
+ if(e.type==='message'){
+  const cls=e.role==='handoff'?'msg handoff':'msg '+e.role;
+  const d=el(cls,(e.role==='handoff'?'<span class="tag">handoff from a sub-agent</span>':'')+esc(e.text));
+  if(e.role==='assistant')d.ondblclick=()=>{d.insertAdjacentHTML('beforeend','<span class="react">&#128077;</span>');post('/api/react',{chat,seq:e.seq,emoji:'thumbs_up'})};
+ }
+ if(e.type==='tool_call')el('chip','tool: '+esc(e.name)+'('+esc(JSON.stringify(e.args)).slice(0,90)+')');
+ if(e.type==='approval'){const c=el('card approval',`<b>Approve ${esc(e.name)}?</b><pre>${esc(JSON.stringify(e.args,null,1))}</pre>`);
+  const a=document.createElement('button');a.className='go';a.textContent='Approve';const n=document.createElement('button');n.textContent='Deny';
+  a.onclick=()=>post('/api/approve',{id:e.id,decision:'approve'});n.onclick=()=>post('/api/approve',{id:e.id,decision:'deny'});c.append(a,n);c.id='ap-'+e.id}
+ if(e.type==='approval_done'){const c=document.getElementById('ap-'+e.id);if(c){c.querySelectorAll('button').forEach(b=>b.remove());c.insertAdjacentHTML('beforeend','<span class="pill">'+e.decision+'</span>')}}
+ if(e.type==='options'){const d=el('opts','');e.options.forEach(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>send(o);d.appendChild(b)})}
+ if(e.type==='browser')el('card',`<b>Browser</b> ${esc(e.title)}<br><span class="tag">${esc(e.url)}</span><img class="shot" src="/shots/${e.shot}">`);
+ if(e.type==='takeover')el('card',`<b>Your turn</b><br>${esc(e.text)}<br><br><button class="go">Open live browser</button>`);
+ if(e.type==='subagent')el('chip',`sub-agent ${e.id}: <span class="pill">${e.status}</span>`);
+ if(e.type==='job_message')el('msg job_message','<span class="tag">scheduled job '+esc(e.job)+'</span>'+esc(e.text));
+ refresh();
+}
+async function refresh(){const m=await (await fetch('/api/memory')).json();
+ document.getElementById('mem').innerHTML=Object.entries(m).map(([k,v])=>`<div class="tag">${esc(k)}</div><pre class="mem">${esc(v)}</pre>`).join('');
+ const j=await (await fetch('/api/jobs')).json();document.getElementById('jobs').innerHTML=j.map(x=>`<div class="job"><b>${esc(x.cron)}</b> next ${esc(x.next)}<br>${esc(x.task)}</div>`).join('')||'<div class="tag">none</div>'}
+function send(text){post('/api/send',{chat,text})}
+document.getElementById('f').onsubmit=ev=>{ev.preventDefault();const t=document.getElementById('t');if(t.value.trim())send(t.value);t.value=''};
+new EventSource('/api/stream/'+chat).onmessage=m=>render(JSON.parse(m.data));refresh();
+</script></body></html>

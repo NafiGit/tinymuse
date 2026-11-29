@@ -1,0 +1,119 @@
+"""The agent loop: model -> tool calls -> results -> model, until it answers."""
+import json
+import os
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from .approvals import Approvals
+from .context import build_system_prompt
+from .fence import RULE, fence
+from .llm import get_model
+from .memory import Memory
+from .tools import REGISTRY, schemas
+from .vault import Vault, redact
+
+BASE_RULES = f"""You are a personal agent working for one user, on your own computer.
+Use tools to act. Search memory before answering questions about the user's past.
+Save durable facts the user shares with memory_write. Be brief.
+Risky tools (send_email and anything that sends, buys or deletes) show the user an approval card
+automatically. Call them directly; never ask for confirmation first with ask_options.
+Talk to the user directly as "you". When a sub-agent handoff arrives, pass its result on
+in plain words; do not redo its work.
+{RULE}"""
+
+MAX_STEPS = 8
+
+
+class Chat:
+    def __init__(self, cid, title, home: Path):
+        self.id, self.title = cid, title
+        self.file = home / "chats" / f"{cid}.jsonl"
+        self.file.parent.mkdir(exist_ok=True)
+        self.messages = [json.loads(l) for l in self.file.open()] if self.file.exists() else []
+        self.events, self.cond = [], threading.Condition()
+
+    def add(self, msg):
+        self.messages.append(msg)
+        with self.file.open("a") as fh:
+            fh.write(json.dumps(msg) + "\n")
+
+    def emit(self, kind, **data):
+        with self.cond:
+            self.events.append({"seq": len(self.events), "type": kind, "t": time.time(), **data})
+            self.cond.notify_all()
+
+
+class App:
+    def __init__(self, home: Path):
+        self.home = home
+        self.memory = Memory(home)
+        self.approvals = Approvals()
+        self.vault = Vault(home / "vault.json")
+        self.model = get_model()
+        self.chats = {}
+        self.stats = []  # per-turn measurements for the articles
+        from . import builtin  # registers tools  # noqa: F401
+
+    def chat(self, cid="main", title="Main chat"):
+        if cid not in self.chats:
+            self.chats[cid] = Chat(cid, title, self.home)
+        return self.chats[cid]
+
+    def run_turn(self, chat: Chat, user_text, role="user", allowed_tools=None):
+        chat.add({"role": role if role == "user" else "user", "content": user_text})
+        chat.emit("message", role=role, text=user_text)
+        system = build_system_prompt(self.home, BASE_RULES)
+        tools = schemas(allowed_tools)
+        turn = {"chat": chat.id, "steps": 0, "tokens": 0, "model_s": 0.0, "tools": []}
+        t0 = time.perf_counter()
+        for _ in range(MAX_STEPS):
+            convo = [{"role": "system", "content": system}] + chat.messages[-30:]
+            reply = self.model.chat(convo, tools)
+            turn["steps"] += 1
+            turn["tokens"] += reply.usage.get("total_tokens", 0)
+            turn["prompt_tokens"] = reply.usage.get("prompt_tokens", 0)
+            turn["model_s"] += reply.seconds
+            if not reply.tool_calls:
+                chat.add({"role": "assistant", "content": reply.text})
+                chat.emit("message", role="assistant", text=reply.text)
+                break
+            chat.add({"role": "assistant", "content": reply.text or "", "tool_calls": [
+                {"id": c["id"], "type": "function",
+                 "function": {"name": c["name"], "arguments": json.dumps(c["args"])}}
+                for c in reply.tool_calls]})
+            for call in reply.tool_calls:
+                result = self.run_tool(chat, call)
+                turn["tools"].append(call["name"])
+                chat.add({"role": "tool", "tool_call_id": call["id"], "content": result})
+        turn["total_s"] = time.perf_counter() - t0
+        self.stats.append(turn)
+        return turn
+
+    def run_tool(self, chat, call):
+        spec = REGISTRY.get(call["name"])
+        chat.emit("tool_call", name=call["name"], args=call["args"])
+        if not spec:
+            return f"error: no tool named {call['name']}"
+        if spec["risky"]:
+            card = self.approvals.request(call)
+            chat.emit("approval", id=card["id"], name=call["name"], args=call["args"])
+            decision = self.approvals.wait(card)
+            chat.emit("approval_done", id=card["id"], decision=decision)
+            if decision != "approve":
+                return f"The user did not approve {call['name']} ({decision}). Do not retry; tell them."
+        try:
+            out = spec["fn"](ctx={"app": self, "chat": chat}, **call["args"])
+        except TypeError as e:
+            out = f"error: bad arguments: {e}"
+        except Exception as e:  # tools fail; the model should hear about it
+            out = f"error: {type(e).__name__}: {e}"
+        out = redact(str(out), self.vault)
+        chat.emit("tool_result", name=call["name"], text=out[:600])
+        if os.environ.get("FENCE", "1") == "0":  # experiment switch for the series, keep it on
+            return out
+        return fence(f"tool:{call['name']}", out) if call["name"] in {"browse", "read_inbox"} else out
+
+    def new_id(self):
+        return uuid.uuid4().hex[:8]

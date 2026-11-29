@@ -1,0 +1,7 @@
+home/
+__pycache__/
+*.pyc
+.venv/
+vault.json
+memory.db
+*.log
