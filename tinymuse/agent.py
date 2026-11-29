@@ -1,6 +1,7 @@
 """The agent loop: model -> tool calls -> results -> model, until it answers."""
 import json
 import os
+import sys
 import threading
 import time
 import uuid
@@ -11,7 +12,7 @@ from .context import build_system_prompt
 from .fence import RULE, fence
 from .llm import get_model
 from .memory import Memory
-from .tools import REGISTRY, schemas
+from .tools import REGISTRY
 from .vault import Vault, redact
 
 BASE_RULES = f"""You are a personal agent working for one user, on your own computer.
@@ -36,6 +37,28 @@ def _model_error_text(e):
         return ("The model's free quota is busy right now (rate limited). "
                 "Please wait a minute and try again.")
     return f"The model call failed ({code or type(e).__name__}). Please try again in a moment."
+
+
+def _status(e):
+    return getattr(getattr(e, "response", None), "status_code", None)
+
+
+def _flatten(convo):
+    """The same conversation without tool-call structure, for a retry with no tools:
+    tool results become plain text so the model can still answer from them."""
+    out = []
+    for m in convo:
+        if m["role"] == "tool":
+            out.append({"role": "user", "content": "Tool result:\n" + str(m.get("content", ""))[:4000]})
+        elif m.get("tool_calls"):
+            if m.get("content"):
+                out.append({"role": "assistant", "content": m["content"]})
+        else:
+            out.append({"role": m["role"], "content": m.get("content") or ""})
+    out.append({"role": "user", "content": (
+        "Answer my last question now from the tool results above, without calling any tools. "
+        "End with a \"Sources:\" list of the full https:// URLs you used.")})
+    return out
 
 
 def _trim(msgs):
@@ -85,14 +108,26 @@ class App:
         chat.add({"role": role if role == "user" else "user", "content": user_text})
         chat.emit("message", role=role, text=user_text)
         system = build_system_prompt(self.home, BASE_RULES)
-        tools = schemas(allowed_tools)
+        from .builtin import tool_schemas
+        tools = tool_schemas(allowed_tools)
         turn = {"chat": chat.id, "steps": 0, "tokens": 0, "model_s": 0.0, "tools": []}
         t0 = time.perf_counter()
         answered = False
         for _ in range(MAX_STEPS):
             convo = [{"role": "system", "content": system}] + _trim(chat.messages[-30:])
             try:
-                reply = self.model.chat(convo, tools)
+                try:
+                    reply = self.model.chat(convo, tools)
+                except Exception as e:
+                    # A 400 after a tool round: retry once without tools, so the visitor still
+                    # gets an answer from the results already gathered.
+                    if _status(e) == 400 and tools and turn["tools"] and not turn.get("retried"):
+                        turn["retried"] = True
+                        print(f"tinymuse: model 400 after tools {turn['tools']}; retrying once without tools",
+                              file=sys.stderr, flush=True)
+                        reply = self.model.chat(_flatten(convo), None)
+                    else:
+                        raise
             except Exception as e:  # never leave the user with no reply
                 text = _model_error_text(e)
                 chat.add({"role": "assistant", "content": text})
@@ -127,9 +162,10 @@ class App:
         return turn
 
     def run_tool(self, chat, call):
+        from .builtin import disabled_tools
         spec = REGISTRY.get(call["name"])
         chat.emit("tool_call", name=call["name"], args=call["args"])
-        if not spec:
+        if not spec or call["name"] in disabled_tools():
             return f"error: no tool named {call['name']}"
         if spec["risky"] and os.environ.get("TINYMUSE_SERVERLESS") == "1":
             msg = (f"{call['name']} needs an approval card, which only works on the long-running "

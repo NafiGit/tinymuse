@@ -34,6 +34,7 @@ pip install -r requirements-browser.txt && playwright install chromium   # only 
 
 # Offline, no API key (deterministic fake model, good for tests)
 MODEL=fake TINYMUSE_HOME=home python cli.py "remember that I like green tea" "recall green tea"
+python tests/test_offline.py    # offline tests, no keys or network
 
 # Any OpenAI-compatible endpoint
 export LLM_BASE_URL=https://api.openai.com/v1 LLM_API_KEY=... LLM_MODEL=gpt-4o-mini
@@ -69,7 +70,10 @@ Honest limits of the demo:
   next request lands on a fresh instance.
 - No real browser (no Chromium on the host; the made-up shop page at `/demo/order` is read directly),
   no scheduler and no sub-agents (nothing runs after a request ends), and risky tools like `send_email`
-  are denied because approval cards need the long-running server.
+  are denied because approval cards need the long-running server. The scheduler and sub-agent tools are
+  left out of the model's tool list here, and `browse` is offered only for the `/demo` pages.
+- If the model rejects a request after a tool call (HTTP 400), tinymuse logs the provider's error and
+  retries once without tools, so you still get an answer from the search results.
 - Run it locally with `uvicorn` for the full set.
 
 `app.py` is the Vercel entrypoint. It copies `example-home/` to `/tmp` and sets `MODEL=fake` and

@@ -9,6 +9,34 @@ from .tools import tool
 
 SERVERLESS = os.environ.get("TINYMUSE_SERVERLESS") == "1"
 OFF = "{} is turned off in the serverless demo ({}). Run tinymuse locally to try it."
+# Tools that cannot work on a serverless host. They are left out of the model's tool
+# list there (offering a tool that only answers "off" wastes a step and can confuse
+# strict APIs). browse stays, but only for the built-in /demo pages; see tool_schemas().
+SERVERLESS_OFF = {"spawn_subagent", "schedule_job"}
+DEMO_BROWSE = ("Read one of this demo's built-in pages (paths starting with /demo/, such as a shop's "
+               "order page). Live web pages can't be opened here; use web_search for the web.")
+
+
+def disabled_tools():
+    return set(SERVERLESS_OFF) if SERVERLESS else set()
+
+
+def tool_schemas(allowed=None):
+    """The tool list the model sees: disabled tools removed, browse narrowed on serverless."""
+    import copy
+    from .tools import schemas
+    off = disabled_tools()
+    out = []
+    for s in schemas(allowed):
+        name = s["function"]["name"]
+        if name in off:
+            continue
+        if SERVERLESS and name == "browse":
+            s = copy.deepcopy(s)
+            s["function"]["description"] = DEMO_BROWSE
+            s["function"]["parameters"]["properties"]["url"]["description"] = "a /demo/... path"
+        out.append(s)
+    return out
 
 
 @tool("Search the user's memory files. Returns lines with citations.", query="words to look for")
@@ -69,7 +97,8 @@ def browse(url, ctx):
     if local is not None:
         return local
     if SERVERLESS:
-        return OFF.format("The browser", "no Chromium on the host")
+        return ("Live web pages can't be opened in this demo (no browser on the host). "
+                "Use web_search for web information, or answer from what you have.")
     try:
         from .browser import open_page
     except ImportError:

@@ -5,9 +5,24 @@ deterministic offline model (good for tests).
 """
 import json
 import os
+import sys
 import time
 
 import httpx
+
+
+def _log_error(r):
+    """Log the provider's error (status, type, code, message) so a failure is diagnosable.
+    Never the key; the message is capped at 200 characters because it can echo user text."""
+    try:
+        err = r.json().get("error") or {}
+        if not isinstance(err, dict):
+            err = {"message": str(err)}
+    except ValueError:
+        err = {"message": r.text}
+    msg = " ".join(str(err.get("message", "")).split())[:200]
+    print(f"tinymuse: model HTTP {r.status_code} type={err.get('type')} code={err.get('code')} "
+          f"message={msg!r}", file=sys.stderr, flush=True)
 
 
 class Reply:
@@ -46,6 +61,8 @@ class OpenAICompatible:
             body["tools"] = tools
         r = httpx.post(f"{self.base}/chat/completions", json=body, timeout=120,
                        headers={"Authorization": f"Bearer {self.key}"})
+        if r.status_code >= 400:
+            _log_error(r)
         r.raise_for_status()
         d = r.json()
         return _parse(d["choices"][0]["message"], d.get("usage"), time.perf_counter() - t0)
@@ -185,6 +202,9 @@ class FakeModel:
             if "schedule_job" not in results:
                 return self._call("schedule_job", {"cron": "0 9 * * *", "task": text})
             return self._say(results["schedule_job"])
+        if kind == "schedule":
+            return self._say("Scheduling is turned off in this serverless demo (nothing stays awake to fire "
+                             "jobs). Run tinymuse locally to try it.")
         if kind == "search" and "web_search" in names:
             if "web_search" not in results:
                 q = self._re.sub(r"(?i)^(please )?(search( the web| online)?( for)?|look up|google)\s*", "", text).strip(" ?.!")
