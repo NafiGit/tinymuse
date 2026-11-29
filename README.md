@@ -46,15 +46,16 @@ The example home belongs to a made-up user, Maya Chen. All data in it is invente
 
 ## Live demo
 
-**https://tinymuse.vercel.app** runs on Vercel with the offline fake model, so it needs no API key.
+**https://tinymuse.vercel.app** runs on Vercel with a real model (Groq, `openai/gpt-oss-120b`) on a free
+quota, capped at 10 messages an hour per visitor. Without a key it falls back to the offline fake model.
 It works on phones and desktops, with a light and dark theme. Tap a suggestion on the welcome screen, or try
 "remember that I like green tea", "what do I like to drink?", "where is my bike order?" or "what skills do you have?".
 Each reply shows the tools it used as a small expandable list.
 
 Honest limits of the demo:
 
-- The model is the deterministic fake one. It matches common phrasings to a tool and writes a short reply
-  from the results. It does not think, so anything outside those requests gets a help message.
+- The live demo uses a real model with its own tool choices. If its free quota is busy you get a short
+  "try again in a minute" reply. Set `RATE_LIMIT_PER_HOUR` and `MAX_STEPS` to change the visitor caps.
 - Memory lives in `/tmp` on the serverless instance. It is shared by every visitor and resets on a cold start.
   The browser keeps the facts your session saved and sends them back, so a recall still works if your
   next request lands on a fresh instance.

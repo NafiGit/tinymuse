@@ -23,7 +23,24 @@ Talk to the user directly as "you". When a sub-agent handoff arrives, pass its r
 in plain words; do not redo its work.
 {RULE}"""
 
-MAX_STEPS = 8
+MAX_STEPS = int(os.environ.get("MAX_STEPS", "8"))
+
+
+def _model_error_text(e):
+    """Plain words for the user when the model call fails (rate limit, bad request, outage)."""
+    code = getattr(getattr(e, "response", None), "status_code", None)
+    if code == 429:
+        return ("The model's free quota is busy right now (rate limited). "
+                "Please wait a minute and try again.")
+    return f"The model call failed ({code or type(e).__name__}). Please try again in a moment."
+
+
+def _trim(msgs):
+    """Don't start the window on a tool result or an assistant tool call whose
+    results were cut off; strict OpenAI-compatible APIs (Groq) reject that."""
+    while msgs and (msgs[0]["role"] == "tool" or msgs[0].get("tool_calls")):
+        msgs = msgs[1:]
+    return msgs
 
 
 class Chat:
@@ -68,16 +85,27 @@ class App:
         tools = schemas(allowed_tools)
         turn = {"chat": chat.id, "steps": 0, "tokens": 0, "model_s": 0.0, "tools": []}
         t0 = time.perf_counter()
+        answered = False
         for _ in range(MAX_STEPS):
-            convo = [{"role": "system", "content": system}] + chat.messages[-30:]
-            reply = self.model.chat(convo, tools)
+            convo = [{"role": "system", "content": system}] + _trim(chat.messages[-30:])
+            try:
+                reply = self.model.chat(convo, tools)
+            except Exception as e:  # never leave the user with no reply
+                text = _model_error_text(e)
+                chat.add({"role": "assistant", "content": text})
+                chat.emit("message", role="assistant", text=text)
+                answered = True
+                turn["error"] = str(getattr(getattr(e, "response", None), "status_code", type(e).__name__))
+                break
             turn["steps"] += 1
             turn["tokens"] += reply.usage.get("total_tokens", 0)
             turn["prompt_tokens"] = reply.usage.get("prompt_tokens", 0)
             turn["model_s"] += reply.seconds
             if not reply.tool_calls:
-                chat.add({"role": "assistant", "content": reply.text})
-                chat.emit("message", role="assistant", text=reply.text)
+                text = reply.text or "(no answer)"
+                chat.add({"role": "assistant", "content": text})
+                chat.emit("message", role="assistant", text=text)
+                answered = True
                 break
             chat.add({"role": "assistant", "content": reply.text or "", "tool_calls": [
                 {"id": c["id"], "type": "function",
@@ -87,6 +115,10 @@ class App:
                 result = self.run_tool(chat, call)
                 turn["tools"].append(call["name"])
                 chat.add({"role": "tool", "tool_call_id": call["id"], "content": result})
+        if not answered:
+            text = f"I stopped after {MAX_STEPS} steps without finishing. Try a simpler request."
+            chat.add({"role": "assistant", "content": text})
+            chat.emit("message", role="assistant", text=text)
         turn["total_s"] = time.perf_counter() - t0
         self.stats.append(turn)
         return turn

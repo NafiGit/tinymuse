@@ -22,8 +22,13 @@ def _parse(choice_msg, usage, seconds):
     calls = []
     for c in choice_msg.get("tool_calls") or []:
         args = c["function"].get("arguments") or "{}"
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                args = {}
         calls.append({"id": c.get("id", "call"), "name": c["function"]["name"],
-                      "args": json.loads(args) if isinstance(args, str) else args})
+                      "args": args if isinstance(args, dict) else {}})
     return Reply(choice_msg.get("content"), calls, usage, seconds)
 
 
@@ -35,7 +40,8 @@ class OpenAICompatible:
 
     def chat(self, messages, tools=None):
         t0 = time.perf_counter()
-        body = {"model": self.model, "messages": messages}
+        body = {"model": self.model, "messages": messages,
+                "max_tokens": int(os.environ.get("LLM_MAX_TOKENS", "2048"))}
         if tools:
             body["tools"] = tools
         r = httpx.post(f"{self.base}/chat/completions", json=body, timeout=120,

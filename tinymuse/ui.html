@@ -112,6 +112,7 @@ pre.mem{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,
 <script>
 /*TM_CONFIG*/
 const SERVERLESS = !!window.TM_SERVERLESS;
+if (window.TM_REAL && document.getElementById('fine')) document.getElementById('fine').textContent = "Real model on a free quota, 10 messages an hour. Memory is shared and resets, so don't type anything private.";
 const $ = id => document.getElementById(id);
 const log = $('log'), scroller = $('scroll'), ta = $('t'), sendBtn = $('send');
 const SUGS = [
@@ -254,7 +255,7 @@ async function loadDrawer() {
   const d = $('dbody');
   if (tab === 'about') {
     d.innerHTML = `<div class="about"><p><b>tinymuse</b> is a personal AI agent in about 800 lines of Python: an agent loop, markdown memory with search, skills, approvals for risky tools, a secrets vault, sub-agents and a scheduler.</p>
-    <p>This public demo runs a tiny <b>offline stand-in model</b> with no API key. It matches what you type to a tool, so it understands a handful of requests, not everything. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>
+    ${window.TM_REAL ? `<p>This public demo runs a real model (<b>${window.TM_MODEL || 'an OpenAI-compatible model'}</b>) on a free quota, capped at 10 messages an hour per visitor. It picks its own tools. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>` : `<p>This public demo runs a tiny <b>offline stand-in model</b> with no API key. It matches what you type to a tool, so it understands a handful of requests, not everything. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>`}
     <p>Code: <a href="https://github.com/NafiGit/tinymuse" target="_blank" rel="noopener">github.com/NafiGit/tinymuse</a><br>Series: <a href="https://blogllm.com/series/how-muse-works-and-how-to-build-one" target="_blank" rel="noopener">How Muse works, on BlogLLM</a></p>
     <p>Independent rebuild for learning. Not Meta's code.</p></div>`; return;
   }

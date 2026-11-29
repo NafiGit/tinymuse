@@ -23,6 +23,25 @@ reactions = {}
 # so a turn runs inside the request and its events come back in the response.
 SERVERLESS = os.environ.get("TINYMUSE_SERVERLESS") == "1"
 MAX_CHATS = 300
+# Visitors spend the owner's model quota, so cap messages per IP (best effort:
+# counters live in this instance's memory and reset on a cold start).
+RATE_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "10"))
+_hits = {}
+
+
+def _rate_ok(req):
+    import time
+    ip = (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "?")).split(",")[0].strip()
+    now = time.time()
+    recent = [t for t in _hits.get(ip, []) if now - t < 3600]
+    if len(recent) >= RATE_PER_HOUR:
+        _hits[ip] = recent
+        return False
+    recent.append(now)
+    _hits[ip] = recent
+    if len(_hits) > 5000:
+        _hits.clear()
+    return True
 
 
 def _session_chat(body):
@@ -56,7 +75,10 @@ def _start():
 @api.get("/", response_class=HTMLResponse)
 def index():
     flag = "true" if SERVERLESS else "false"
-    return UI.read_text().replace("/*TM_CONFIG*/", f"window.TM_SERVERLESS={flag};", 1)
+    real = "false" if os.environ.get("MODEL", "openai") == "fake" else "true"
+    label = json.dumps(os.environ.get("LLM_MODEL", "") if real == "true" else "")
+    return UI.read_text().replace("/*TM_CONFIG*/",
+                                  f"window.TM_SERVERLESS={flag};window.TM_REAL={real};window.TM_MODEL={label};", 1)
 
 
 @api.post("/api/send")
@@ -65,6 +87,13 @@ async def send(req: Request):
     text = str(body.get("text", ""))[:500]
     if SERVERLESS:
         chat = _session_chat(body)
+        if os.environ.get("MODEL", "openai") != "fake" and not _rate_ok(req):
+            start = len(chat.events)
+            chat.emit("message", role="user", text=text)
+            chat.emit("message", role="assistant",
+                      text=f"This demo allows {RATE_PER_HOUR} messages an hour per visitor, so the free "
+                           "model quota lasts for everyone. Please try again later.")
+            return {"ok": True, "events": chat.events[start:], "saved_facts": []}
         _restore_facts(body.get("facts"))
         start = len(chat.events)
         await run_in_threadpool(app.run_turn, chat, text)
