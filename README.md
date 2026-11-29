@@ -47,15 +47,20 @@ The example home belongs to a made-up user, Maya Chen. All data in it is invente
 ## Live demo
 
 **https://tinymuse.vercel.app** runs on Vercel with the offline fake model, so it needs no API key.
-Try "remember that I like green tea", then "recall green tea".
+It works on phones and desktops, with a light and dark theme. Tap a suggestion on the welcome screen, or try
+"remember that I like green tea", "what do I like to drink?", "where is my bike order?" or "what skills do you have?".
+Each reply shows the tools it used as a small expandable list.
 
 Honest limits of the demo:
 
-- The model is the deterministic fake one. It picks tools by keyword, it does not think.
-- Memory lives in `/tmp` on the serverless instance. It is shared by every visitor and resets on a cold start,
-  and two requests can land on different instances, so a recall can miss a fact you just saved.
-- No browser (no Chromium on the host), no scheduler and no sub-agents (nothing runs after a request ends),
-  and risky tools like `send_email` are denied because approval cards need the long-running server.
+- The model is the deterministic fake one. It matches common phrasings to a tool and writes a short reply
+  from the results. It does not think, so anything outside those requests gets a help message.
+- Memory lives in `/tmp` on the serverless instance. It is shared by every visitor and resets on a cold start.
+  The browser keeps the facts your session saved and sends them back, so a recall still works if your
+  next request lands on a fresh instance.
+- No real browser (no Chromium on the host; the made-up shop page at `/demo/order` is read directly),
+  no scheduler and no sub-agents (nothing runs after a request ends), and risky tools like `send_email`
+  are denied because approval cards need the long-running server.
 - Run it locally with `uvicorn` for the full set.
 
 `app.py` is the Vercel entrypoint. It copies `example-home/` to `/tmp` and sets `MODEL=fake` and

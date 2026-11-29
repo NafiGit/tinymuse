@@ -43,8 +43,31 @@ def ask_options(question, options, ctx):
     return "options shown; wait for the user's tap"
 
 
+DEMO_PAGES = {"order", "account"}  # the made-up shop pages served by tinymuse itself
+
+
+def _demo_page(url):
+    """Read tinymuse's own demo shop pages without a browser, so the
+    order-tracking skill also works on hosts without Chromium."""
+    import html as _html
+    import re
+    m = re.match(r"^(?:https?://[^/]+)?/demo/(\w+)$", url.strip())
+    if not m or m.group(1) not in DEMO_PAGES:
+        return None
+    raw = (Path(__file__).parent / "demo" / f"{m.group(1)}.html").read_text()
+    title = re.search(r"<title>(.*?)</title>", raw, re.S)
+    body = re.sub(r"(?s)<(style|script|head).*?</\1>", "", raw)
+    body = re.sub(r"</td>\s*<td[^>]*>", " | ", body)
+    text = _html.unescape(re.sub(r"<[^>]+>", "\n", body))
+    text = "\n".join(l.strip() for l in text.splitlines() if l.strip())
+    return f"Title: {title.group(1) if title else ''}\n\n{text}"
+
+
 @tool("Open a web page in the agent's browser and read its text.", url="https://...")
 def browse(url, ctx):
+    local = _demo_page(url)
+    if local is not None:
+        return local
     if SERVERLESS:
         return OFF.format("The browser", "no Chromium on the host")
     try:

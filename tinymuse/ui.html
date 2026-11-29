@@ -1,63 +1,274 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f0f12">
 <title>tinymuse</title>
 <style>
-:root{--bg:#0d0e14;--panel:#151722;--line:#2a2d3c;--text:#e6e4de;--muted:#9a98a2;--gold:#f0c94a}
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh}
-aside{width:300px;border-right:1px solid var(--line);padding:16px;overflow:auto;background:var(--panel)}
-aside h3{font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin:18px 0 8px}
-pre.mem{white-space:pre-wrap;font-size:12px;background:#0f1018;border:1px solid var(--line);border-radius:8px;padding:10px;color:#cfcbbf}
-.job{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px}
-main{flex:1;display:flex;flex-direction:column}
-#log{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:72%;padding:10px 14px;border-radius:14px;line-height:1.45;white-space:pre-wrap;position:relative}
-.user{align-self:flex-end;background:#2b2a1c;border:1px solid #4a4420}
-.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
-.handoff,.job_message{align-self:flex-start;background:#121a22;border:1px dashed #3a6a8a;font-size:14px}
-.tag{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
-.chip{align-self:flex-start;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-family:ui-monospace,monospace}
-.card{align-self:flex-start;border:1px solid var(--gold);background:#1d1a0e;border-radius:12px;padding:12px 14px;max-width:72%}
-.card b{color:var(--gold)}.card pre{font-size:12px;white-space:pre-wrap;color:#d8d2bd}
-button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 12px;cursor:pointer;margin-right:6px}
-button.go{background:var(--gold);color:#1a1606;border-color:var(--gold)}
-.opts{align-self:flex-start;display:flex;gap:6px;flex-wrap:wrap}
-.react{position:absolute;right:-8px;bottom:-12px;font-size:14px}
-.shot{max-width:420px;border-radius:8px;border:1px solid var(--line);display:block;margin-top:6px}
-.pill{font-size:12px;border-radius:999px;padding:2px 8px;background:#1c2530;color:#8fc3e6}
-form{display:flex;gap:8px;padding:14px;border-top:1px solid var(--line)}
-input{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;font:inherit}
+:root{--bg:#0f0f12;--bg2:#17171c;--surface:#1d1d23;--line:#2a2a33;--text:#ececef;--muted:#9b9ba6;--bubble:#2b2b33;
+--accent:#e8b84a;--accent2:#f3d27c;--on-accent:#1b1404;--chip:#1f1f26;--shadow:0 8px 30px rgba(0,0,0,.35);--danger:#e8836f}
+html[data-theme=light]{--bg:#fafaf8;--bg2:#ffffff;--surface:#ffffff;--line:#e6e4de;--text:#1d1c1a;--muted:#6d6a63;--bubble:#efede7;
+--accent:#b07d12;--accent2:#d6a536;--on-accent:#fff;--chip:#f3f1ec;--shadow:0 8px 30px rgba(40,30,0,.10);--danger:#b8432c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text)}
+body{font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background .15s,color .15s}
+.icon-btn:hover,.icon-btn:focus-visible{background:var(--chip);color:var(--text);outline:none}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header{display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px 14px;border-bottom:1px solid transparent;transition:border-color .2s;background:var(--bg);z-index:5}
+header.scrolled{border-color:var(--line)}
+.avatar{width:32px;height:32px;border-radius:50%;flex:none;background:radial-gradient(circle at 30% 25%,var(--accent2),var(--accent) 55%,#7a5208);box-shadow:0 0 0 2px var(--bg),0 0 14px rgba(232,184,74,.35);position:relative}
+.avatar:after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--bg);opacity:.85;clip-path:polygon(0 0,100% 0,100% 45%,0 45%)}
+.avatar.sm{width:26px;height:26px}.avatar.sm:after{inset:7px}
+.brand{flex:1;min-width:0;line-height:1.2}.brand b{font-size:17px;letter-spacing:-.01em}.brand small{display:block;color:var(--muted);font-size:12.5px}
+#scroll{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.col{max-width:760px;margin:0 auto;padding:12px 16px 24px}
+#welcome{min-height:calc(100dvh - 190px);display:flex;flex-direction:column;justify-content:center;padding:20px 4px 8px;animation:fade .5s ease}
+#welcome .avatar{width:52px;height:52px;margin-bottom:18px}#welcome .avatar:after{inset:14px}
+#welcome h1{font-size:clamp(26px,7vw,34px);line-height:1.15;letter-spacing:-.02em;margin:0 0 8px;font-weight:650}
+#welcome h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#welcome p{color:var(--muted);margin:0 0 22px;font-size:15.5px}
+.sugs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sug{text-align:left;background:var(--chip);border:1px solid var(--line);border-radius:18px;padding:12px 14px;min-height:72px;transition:transform .15s,border-color .15s}
+.sug:hover,.sug:focus-visible{border-color:var(--accent);outline:none}.sug:active{transform:scale(.98)}
+.sug b{display:block;font-size:14.5px;font-weight:600;margin-bottom:2px}.sug span{font-size:13px;color:var(--muted);line-height:1.35;display:block}
+.turn{display:flex;flex-direction:column;gap:6px;margin:18px 0;animation:rise .28s ease both}
+.user{align-self:flex-end;max-width:85%;background:var(--bubble);padding:10px 16px;border-radius:22px 22px 6px 22px;white-space:pre-wrap;word-wrap:break-word}
+.bot{display:flex;gap:12px;align-items:flex-start}
+.bot .avatar{margin-top:3px}
+.bot .body{flex:1;min-width:0}
+.text{word-wrap:break-word;animation:fade .25s}.text p{margin:0 0 8px}.text p:last-child{margin:0}
+.text ul{margin:4px 0 8px;padding-left:20px}.text li{margin:3px 0}
+.text code{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--chip);padding:1px 6px;border-radius:6px}
+.cite{display:inline-block;font:11.5px ui-monospace,monospace;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+details.work{margin:0 0 8px;font-size:14px;color:var(--muted)}
+details.work summary{list-style:none;display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:6px 12px 6px 10px;border-radius:999px;background:var(--chip);border:1px solid var(--line);min-height:36px;user-select:none}
+details.work summary::-webkit-details-marker{display:none}
+details.work summary svg{width:16px;height:16px;transition:transform .2s}details.work[open] summary svg.chev{transform:rotate(180deg)}
+.steps{margin:8px 0 2px 6px;padding-left:14px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:8px;animation:fade .2s}
+.step b{color:var(--text);font-weight:550;font-size:14px}.step div{font:12.5px/1.45 ui-monospace,monospace;color:var(--muted);white-space:pre-wrap;word-break:break-word;margin-top:2px;max-height:150px;overflow:auto}
+.step.blocked b{color:var(--danger)}
+.typing{display:inline-flex;gap:5px;padding:12px 2px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.card{border:1px solid var(--accent);border-radius:16px;padding:12px 14px;margin:6px 0;background:var(--surface)}
+.card pre{font-size:12.5px;white-space:pre-wrap;margin:6px 0 10px;color:var(--muted)}
+.btn{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);margin-right:8px}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+footer{padding:6px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg)}
+.composer{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:6px 6px 6px 18px;box-shadow:var(--shadow);transition:border-color .15s}
+.composer:focus-within{border-color:var(--accent)}
+textarea{flex:1;resize:none;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.45;padding:9px 0;max-height:140px;min-height:24px}
+textarea::placeholder{color:var(--muted)}
+#send{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);flex:none;transition:transform .15s,opacity .15s}
+#send:disabled{opacity:.35;cursor:default}#send:not(:disabled):active{transform:scale(.92)}
+#send svg{width:20px;height:20px;stroke-width:2.2}
+.fine{max-width:760px;margin:6px auto 0;text-align:center;font-size:11.5px;color:var(--muted);padding:0 8px}
+#shade{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,92vw);background:var(--bg2);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s ease;z-index:10;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);visibility:hidden}
+body.open #shade{opacity:1;pointer-events:auto}body.open #drawer{transform:none;visibility:visible}
+.dhead{display:flex;align-items:center;padding:8px 8px 8px 18px;border-bottom:1px solid var(--line)}.dhead b{flex:1}
+.tabs{display:flex;gap:6px;padding:10px 14px}.tab{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.tab.on{background:var(--chip);color:var(--text);border-color:var(--accent)}
+.dbody{flex:1;overflow:auto;padding:4px 16px calc(16px + env(safe-area-inset-bottom))}
+.file{font:12px ui-monospace,monospace;color:var(--accent);margin:14px 0 4px}
+pre.mem{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,monospace;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0;color:var(--text)}
+.about p{font-size:14.5px;color:var(--muted)}.about b{color:var(--text)}.about a{color:var(--accent)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (min-width:700px){.col{padding-top:24px}header{padding-left:20px}.sugs{grid-template-columns:1fr 1fr 1fr}}
+@media (max-width:359px){.sugs{grid-template-columns:1fr}.sug{min-height:0}}
 </style></head><body>
-<aside><b style="color:var(--gold)">tinymuse</b><span style="color:var(--muted)"> &middot; your agent</span>
-<h3>Memory (latest files)</h3><div id="mem"></div><h3>Scheduled jobs</h3><div id="jobs"></div></aside>
-<main><div id="log"></div>
-<form id="f"><input id="t" placeholder="Message your agent" autocomplete="off"><button class="go">Send</button></form></main>
+<header id="hdr">
+  <div class="avatar" aria-hidden="true"></div>
+  <div class="brand"><b>tinymuse</b><small>your tiny personal agent</small></div>
+  <button class="icon-btn" id="newchat" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="icon-btn" id="theme" aria-label="Switch light or dark" title="Theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <button class="icon-btn" id="menu" aria-label="Memory and info" title="Memory"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+</header>
+<div id="scroll"><div class="col" id="log">
+  <section id="welcome">
+    <div class="avatar" aria-hidden="true"></div>
+    <h1>Hi, I'm <span>tinymuse</span>.</h1>
+    <p>A small agent with memory, skills and approvals. I'm acting for Maya, a made-up user. Try one of these:</p>
+    <div class="sugs" id="sugs"></div>
+  </section>
+</div></div>
+<footer>
+  <div class="composer">
+    <textarea id="t" rows="1" placeholder="Ask tinymuse" maxlength="500" enterkeyhint="send" aria-label="Message"></textarea>
+    <button id="send" aria-label="Send" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </div>
+  <div class="fine" id="fine">Offline demo model. Memory is shared and resets, so don't type anything private.</div>
+</footer>
+<div id="shade"></div>
+<aside id="drawer" aria-label="Memory and info">
+  <div class="dhead"><b>tinymuse</b><button class="icon-btn" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tabs"><button class="tab on" data-tab="mem">Memory</button><button class="tab" data-tab="jobs">Jobs</button><button class="tab" data-tab="about">About</button></div>
+  <div class="dbody" id="dbody"></div>
+</aside>
 <script>
-const log=document.getElementById('log');const chat='main';
-function el(cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=1e9;return d}
-const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-async function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})}
-function render(e){
- if(e.type==='message'){
-  const cls=e.role==='handoff'?'msg handoff':'msg '+e.role;
-  const d=el(cls,(e.role==='handoff'?'<span class="tag">handoff from a sub-agent</span>':'')+esc(e.text));
-  if(e.role==='assistant')d.ondblclick=()=>{d.insertAdjacentHTML('beforeend','<span class="react">&#128077;</span>');post('/api/react',{chat,seq:e.seq,emoji:'thumbs_up'})};
- }
- if(e.type==='tool_call')el('chip','tool: '+esc(e.name)+'('+esc(JSON.stringify(e.args)).slice(0,90)+')');
- if(e.type==='approval'){const c=el('card approval',`<b>Approve ${esc(e.name)}?</b><pre>${esc(JSON.stringify(e.args,null,1))}</pre>`);
-  const a=document.createElement('button');a.className='go';a.textContent='Approve';const n=document.createElement('button');n.textContent='Deny';
-  a.onclick=()=>post('/api/approve',{id:e.id,decision:'approve'});n.onclick=()=>post('/api/approve',{id:e.id,decision:'deny'});c.append(a,n);c.id='ap-'+e.id}
- if(e.type==='approval_done'){const c=document.getElementById('ap-'+e.id);if(c){c.querySelectorAll('button').forEach(b=>b.remove());c.insertAdjacentHTML('beforeend','<span class="pill">'+e.decision+'</span>')}}
- if(e.type==='options'){const d=el('opts','');e.options.forEach(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>send(o);d.appendChild(b)})}
- if(e.type==='browser')el('card',`<b>Browser</b> ${esc(e.title)}<br><span class="tag">${esc(e.url)}</span><img class="shot" src="/shots/${e.shot}">`);
- if(e.type==='takeover')el('card',`<b>Your turn</b><br>${esc(e.text)}<br><br><button class="go">Open live browser</button>`);
- if(e.type==='subagent')el('chip',`sub-agent ${e.id}: <span class="pill">${e.status}</span>`);
- if(e.type==='job_message')el('msg job_message','<span class="tag">scheduled job '+esc(e.job)+'</span>'+esc(e.text));
- refresh();
+/*TM_CONFIG*/
+const SERVERLESS = !!window.TM_SERVERLESS;
+const $ = id => document.getElementById(id);
+const log = $('log'), scroller = $('scroll'), ta = $('t'), sendBtn = $('send');
+const SUGS = [
+  ["Remember something", "remember that I like green tea", "Saves a fact to a markdown memory file"],
+  ["Recall it", "what do I like to drink?", "Searches memory and cites the line"],
+  ["What do you know?", "what do you know about me?", "Reads Maya's memory"],
+  ["Track my order", "where is my bike order?", "Runs the order-tracking skill"],
+  ["Skills", "what skills do you have?", "Skills are markdown playbooks"],
+  ["Risky action", "email lena@example.com that I'm running late", "Shows the approval rule"],
+];
+if (!SERVERLESS) $('fine').textContent = 'Running locally. Risky actions ask for your approval.';
+const root = document.documentElement;
+const savedTheme = localStorage.getItem('tm-theme');
+root.dataset.theme = savedTheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+function themeMeta() { document.querySelector('meta[name=theme-color]').content = root.dataset.theme === 'light' ? '#fafaf8' : '#0f0f12'; }
+themeMeta();
+$('theme').onclick = () => { root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; localStorage.setItem('tm-theme', root.dataset.theme); themeMeta(); };
+let session = sessionStorage.getItem('tm-session') || Math.random().toString(36).slice(2, 14);
+sessionStorage.setItem('tm-session', session);
+let facts = JSON.parse(sessionStorage.getItem('tm-facts') || '[]');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function md(s) {
+  const out = []; let list = false;
+  for (const raw of String(s).split('\n')) {
+    const l = esc(raw).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[([\w./-]+\.md#L\d+)\]/g, '<span class="cite">$1</span>');
+    if (/^\s*- /.test(raw)) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + l.replace(/^\s*- /, '') + '</li>'); continue; }
+    if (list) { out.push('</ul>'); list = false; }
+    if (l.trim()) out.push('<p>' + l + '</p>');
+  }
+  if (list) out.push('</ul>');
+  return out.join('');
 }
-async function refresh(){const m=await (await fetch('/api/memory')).json();
- document.getElementById('mem').innerHTML=Object.entries(m).map(([k,v])=>`<div class="tag">${esc(k)}</div><pre class="mem">${esc(v)}</pre>`).join('');
- const j=await (await fetch('/api/jobs')).json();document.getElementById('jobs').innerHTML=j.map(x=>`<div class="job"><b>${esc(x.cron)}</b> next ${esc(x.next)}<br>${esc(x.task)}</div>`).join('')||'<div class="tag">none</div>'}
-async function send(text){const r=await post('/api/send',{chat,text});const j=await r.json().catch(()=>({}));(j.events||[]).forEach(render)}
-document.getElementById('f').onsubmit=ev=>{ev.preventDefault();const t=document.getElementById('t');if(t.value.trim())send(t.value);t.value=''};
-new EventSource('/api/stream/'+chat).onmessage=m=>render(JSON.parse(m.data));refresh();
+function scrollDown() { requestAnimationFrame(() => scroller.scrollTo({top: scroller.scrollHeight, behavior: 'smooth'})); }
+scroller.addEventListener('scroll', () => $('hdr').classList.toggle('scrolled', scroller.scrollTop > 4));
+$('sugs').innerHTML = SUGS.map((s, i) => `<button class="sug" data-i="${i}"><b>${esc(s[0])}</b><span>${esc(s[2])}</span></button>`).join('');
+$('sugs').onclick = e => { const b = e.target.closest('.sug'); if (b) send(SUGS[b.dataset.i][1]); };
+let cur = null;
+function newTurn(text) {
+  $('welcome')?.remove();
+  const t = document.createElement('div'); t.className = 'turn';
+  t.innerHTML = `<div class="user">${esc(text)}</div><div class="bot"><div class="avatar sm" aria-hidden="true"></div><div class="body"><div class="typing" aria-label="tinymuse is working"><i></i><i></i><i></i></div></div></div>`;
+  log.appendChild(t); cur = {el: t, body: t.querySelector('.body'), steps: null, n: 0}; scrollDown(); return cur;
+}
+const LABEL = {memory_write: 'Saved to memory', memory_search: 'Searched memory', skill_search: 'Looked up a skill',
+  browse: 'Read a page', send_email: 'Tried to send an email', schedule_job: 'Tried to schedule a job',
+  spawn_subagent: 'Started a sub-agent', ask_options: 'Offered choices'};
+function argText(name, a) {
+  if (name === 'memory_write') return a.fact; if (name === 'memory_search' || name === 'skill_search') return a.query;
+  if (name === 'browse') return a.url; if (name === 'send_email') return `to ${a.to}: ${a.body}`;
+  if (name === 'schedule_job') return `${a.cron} · ${a.task}`; return JSON.stringify(a);
+}
+function workBlock(t) {
+  if (t.steps) return t.steps;
+  const d = document.createElement('details'); d.className = 'work';
+  d.innerHTML = `<summary><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Working</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="steps"></div>`;
+  t.body.prepend(d); t.steps = d; return d;
+}
+function setWorkLabel(t, done) {
+  if (!t.steps) return;
+  t.steps.querySelector('summary span').textContent = done ? `Used ${t.n} tool${t.n > 1 ? 's' : ''}` : `Working · ${LABEL[t.last] || t.last}`;
+}
+function render(e, t) {
+  t = t || cur; if (!t) return;
+  if (e.type === 'message' && e.role === 'assistant') {
+    t.body.querySelector('.typing')?.remove();
+    const d = document.createElement('div'); d.className = 'text'; d.innerHTML = md(e.text); t.body.appendChild(d);
+    setWorkLabel(t, true);
+  } else if (e.type === 'message' && e.role === 'handoff') {
+    const d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<b>Sub-agent result</b>' + md(e.text); t.body.appendChild(d);
+  } else if (e.type === 'tool_call') {
+    const w = workBlock(t); t.n++; t.last = e.name;
+    const s = document.createElement('div'); s.className = 'step';
+    s.innerHTML = `<b>${esc(LABEL[e.name] || e.name)}</b><div>${esc(argText(e.name, e.args || {}))}</div>`;
+    w.querySelector('.steps').appendChild(s); setWorkLabel(t, false);
+  } else if (e.type === 'tool_result') {
+    const steps = t.steps?.querySelectorAll('.step'); const s = steps && steps[steps.length - 1];
+    if (s) { const r = document.createElement('div'); const full = String(e.text).replace(/\s+/g, ' '); r.textContent = '→ ' + (full.length > 160 ? full.slice(0, 160) + '…' : full); s.appendChild(r);
+      if (/denies risky|turned off|needs an approval/.test(e.text)) s.classList.add('blocked'); }
+  } else if (e.type === 'approval') {
+    const c = document.createElement('div'); c.className = 'card'; c.id = 'ap-' + e.id;
+    c.innerHTML = `<b>Approve ${esc(e.name)}?</b><pre>${esc(JSON.stringify(e.args, null, 1))}</pre>`;
+    for (const [lab, dec, cls] of [['Approve', 'approve', 'btn go'], ['Deny', 'deny', 'btn']]) {
+      const b = document.createElement('button'); b.className = cls; b.textContent = lab;
+      b.onclick = () => post('/api/approve', {id: e.id, decision: dec}); c.appendChild(b);
+    }
+    t.body.appendChild(c);
+  } else if (e.type === 'approval_done') {
+    const c = $('ap-' + e.id); if (c) { c.querySelectorAll('button').forEach(b => b.remove()); c.insertAdjacentHTML('beforeend', `<span class="cite">${esc(e.decision)}</span>`); }
+  } else if (e.type === 'options') {
+    const d = document.createElement('div'); d.className = 'opts';
+    e.options.forEach(o => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = o; b.onclick = () => send(o); d.appendChild(b); });
+    t.body.appendChild(d);
+  } else if (e.type === 'job_message') {
+    const nt = newTurnBot(); render({type: 'message', role: 'assistant', text: 'Scheduled job: ' + e.text}, nt);
+  }
+  scrollDown();
+}
+function newTurnBot() { const t = document.createElement('div'); t.className = 'turn'; t.innerHTML = '<div class="bot"><div class="avatar sm"></div><div class="body"></div></div>'; log.appendChild(t); return {el: t, body: t.querySelector('.body'), steps: null, n: 0}; }
+async function post(u, b) { return fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); }
+let busy = false;
+async function send(text) {
+  text = String(text).trim(); if (!text || busy) return;
+  busy = true; updateSend(); const t = newTurn(text);
+  try {
+    const r = await post('/api/send', {chat: 'main', session, text, facts});
+    const j = await r.json();
+    if (SERVERLESS) {
+      const evs = (j.events || []).filter(e => !(e.type === 'message' && e.role === 'user'));
+      for (const e of evs) { render(e, t); if (e.type === 'tool_call') await new Promise(r => setTimeout(r, 260)); }
+      if (j.saved_facts?.length) { facts = facts.concat(j.saved_facts).slice(-20); sessionStorage.setItem('tm-facts', JSON.stringify(facts)); }
+      if (!evs.some(e => e.type === 'message')) render({type: 'message', role: 'assistant', text: 'Something went wrong. Try again.'}, t);
+    }
+  } catch (err) {
+    render({type: 'message', role: 'assistant', text: "I couldn't reach the server. Check your connection and try again."}, t);
+  } finally { busy = false; updateSend(); if (drawerOpen()) loadDrawer(); }
+}
+if (!SERVERLESS) {
+  new EventSource('/api/stream/main').onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (e.type === 'message' && e.role === 'user') return;
+    render(e);
+  };
+}
+function updateSend() { sendBtn.disabled = busy || !ta.value.trim(); }
+function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; }
+ta.addEventListener('input', () => { grow(); updateSend(); });
+ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
+function submit() { const v = ta.value; if (!v.trim() || busy) return; ta.value = ''; grow(); updateSend(); send(v); }
+sendBtn.onclick = submit;
+ta.addEventListener('focus', () => setTimeout(scrollDown, 300));
+$('newchat').onclick = () => { session = Math.random().toString(36).slice(2, 14); sessionStorage.setItem('tm-session', session); sessionStorage.removeItem('tm-facts'); location.reload(); };
+let tab = 'mem';
+const drawerOpen = () => document.body.classList.contains('open');
+$('menu').onclick = () => { document.body.classList.add('open'); loadDrawer(); };
+$('close').onclick = $('shade').onclick = () => document.body.classList.remove('open');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('open'); });
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); loadDrawer(); });
+async function loadDrawer() {
+  const d = $('dbody');
+  if (tab === 'about') {
+    d.innerHTML = `<div class="about"><p><b>tinymuse</b> is a personal AI agent in about 800 lines of Python: an agent loop, markdown memory with search, skills, approvals for risky tools, a secrets vault, sub-agents and a scheduler.</p>
+    <p>This public demo runs a tiny <b>offline stand-in model</b> with no API key. It matches what you type to a tool, so it understands a handful of requests, not everything. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>
+    <p>Code: <a href="https://github.com/NafiGit/tinymuse" target="_blank" rel="noopener">github.com/NafiGit/tinymuse</a><br>Series: <a href="https://blogllm.com/series/how-muse-works-and-how-to-build-one" target="_blank" rel="noopener">How Muse works, on BlogLLM</a></p>
+    <p>Independent rebuild for learning. Not Meta's code.</p></div>`; return;
+  }
+  d.innerHTML = '<p class="fine">Loading…</p>';
+  try {
+    if (tab === 'mem') {
+      const m = await (await fetch('/api/memory')).json();
+      d.innerHTML = '<p class="fine" style="text-align:left">The newest memory files. Facts are plain markdown lines the agent searches with full-text search.</p>' +
+        Object.entries(m).reverse().map(([k, v]) => `<div class="file">${esc(k)}</div><pre class="mem">${esc(v)}</pre>`).join('');
+    } else {
+      const j = await (await fetch('/api/jobs')).json();
+      d.innerHTML = (j.length ? j.map(x => `<div class="file">${esc(x.cron)} · next ${esc(x.next)}</div><pre class="mem">${esc(x.task)}</pre>`).join('')
+        : '<p class="fine" style="text-align:left">No scheduled jobs.' + (SERVERLESS ? ' The scheduler only runs when you host tinymuse yourself.' : '') + '</p>');
+    }
+  } catch { d.innerHTML = '<p class="fine">Could not load.</p>'; }
+}
 </script></body></html>

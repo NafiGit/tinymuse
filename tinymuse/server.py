@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -21,10 +22,29 @@ reactions = {}
 # On a serverless host (Vercel) there are no long-lived threads or open streams,
 # so a turn runs inside the request and its events come back in the response.
 SERVERLESS = os.environ.get("TINYMUSE_SERVERLESS") == "1"
-DEMO_NOTE = ('<div style="padding:8px 14px;font-size:12px;color:#9a98a2;border-bottom:1px solid #2a2d3c">'
-             'Public demo with a fake offline model. Memory is shared with other visitors and resets '
-             'when the server restarts, so do not type anything private. Try "remember that I like green tea", '
-             'then "recall green tea".</div>')
+MAX_CHATS = 300
+
+
+def _session_chat(body):
+    """Serverless: one chat per browser session, so visitors don't share a transcript."""
+    sid = re.sub(r"[^a-zA-Z0-9]", "", str(body.get("session", "")))[:24]
+    cid = f"s-{sid}" if sid else body.get("chat", "main")
+    if cid not in app.chats and len(app.chats) >= MAX_CHATS:
+        app.chats.pop(next(iter(app.chats)))
+    return app.chat(cid)
+
+
+def _restore_facts(facts):
+    """Serverless instances come and go. The browser keeps the facts this session saved
+    and sends them back, so a fact saved on one instance can be recalled on another."""
+    if not isinstance(facts, list):
+        return
+    known = "\n".join(f.read_text() for f in app.memory.files())
+    for fact in facts[-20:]:
+        fact = " ".join(str(fact).split())[:200]
+        if fact and fact not in known:
+            app.memory.write(fact)
+            known += "\n" + fact
 
 
 @api.on_event("startup")
@@ -35,19 +55,25 @@ def _start():
 
 @api.get("/", response_class=HTMLResponse)
 def index():
-    html = UI.read_text()
-    return html.replace("<main>", "<main>" + DEMO_NOTE, 1) if SERVERLESS else html
+    flag = "true" if SERVERLESS else "false"
+    return UI.read_text().replace("/*TM_CONFIG*/", f"window.TM_SERVERLESS={flag};", 1)
 
 
 @api.post("/api/send")
 async def send(req: Request):
     body = await req.json()
-    chat = app.chat(body.get("chat", "main"))
+    text = str(body.get("text", ""))[:500]
     if SERVERLESS:
+        chat = _session_chat(body)
+        _restore_facts(body.get("facts"))
         start = len(chat.events)
-        await run_in_threadpool(app.run_turn, chat, str(body["text"])[:500])
-        return {"ok": True, "events": chat.events[start:]}
-    threading.Thread(target=app.run_turn, args=(chat, body["text"]), daemon=True).start()
+        await run_in_threadpool(app.run_turn, chat, text)
+        events = chat.events[start:]
+        saved = [e["args"].get("fact") for e in events
+                 if e["type"] == "tool_call" and e["name"] == "memory_write"]
+        return {"ok": True, "events": events, "saved_facts": [f for f in saved if f]}
+    chat = app.chat(body.get("chat", "main"))
+    threading.Thread(target=app.run_turn, args=(chat, text), daemon=True).start()
     return {"ok": True}
 
 

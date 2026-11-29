@@ -15,7 +15,7 @@ class Memory:
         self.dir = home / "memory"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(home / "memory.db", check_same_thread=False)
-        self.db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS mem USING fts5(path, line, text)")
+        self.db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS mem USING fts5(path, line, text, tokenize='porter')")
         self.reindex()
 
     def files(self):
@@ -43,6 +43,8 @@ class Memory:
         log = self.dir / f"{date.today():%Y-%m-%d}.md"
         if not log.exists():
             log.write_text(f"# {date.today():%Y-%m-%d}\n\n")
+        if f"] {fact}\n" in log.read_text():
+            return f"already saved in {log.relative_to(self.dir.parent)}"
         with log.open("a") as fh:
             fh.write(f"- [{kind}] {fact}\n")
         self.index_file(log)
