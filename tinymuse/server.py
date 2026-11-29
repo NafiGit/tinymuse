@@ -29,9 +29,23 @@ RATE_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "10"))
 _hits = {}
 
 
+def _ip(req):
+    return (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "?")).split(",")[0].strip()
+
+
+def _log(ip, text, turn=None, blocked=None):
+    """One line per message for the Vercel logs: no message text, only what happened."""
+    from .cloud_browser import ip_hash
+    t = turn or {}
+    print("tinymuse_msg " + json.dumps({"ip": ip_hash(ip), "len": len(text), "tools": t.get("tools", []),
+                                        "steps": t.get("steps"), "error": t.get("error"),
+                                        "blocked": blocked, "secs": round(t.get("total_s", 0), 1)}),
+          flush=True)
+
+
 def _rate_ok(req):
     import time
-    ip = (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "?")).split(",")[0].strip()
+    ip = _ip(req)
     now = time.time()
     recent = [t for t in _hits.get(ip, []) if now - t < 3600]
     if len(recent) >= RATE_PER_HOUR:
@@ -77,8 +91,11 @@ def index():
     flag = "true" if SERVERLESS else "false"
     real = "false" if os.environ.get("MODEL", "openai") == "fake" else "true"
     label = json.dumps(os.environ.get("LLM_MODEL", "") if real == "true" else "")
+    from .builtin import live_browser
+    browser = "true" if live_browser() else "false"
     return UI.read_text().replace("/*TM_CONFIG*/",
-                                  f"window.TM_SERVERLESS={flag};window.TM_REAL={real};window.TM_MODEL={label};", 1)
+                                  f"window.TM_SERVERLESS={flag};window.TM_REAL={real};window.TM_MODEL={label};"
+                                  f"window.TM_BROWSER={browser};", 1)
 
 
 @api.post("/api/send")
@@ -93,16 +110,71 @@ async def send(req: Request):
             chat.emit("message", role="assistant",
                       text=f"This demo allows {RATE_PER_HOUR} messages an hour per visitor, so the free "
                            "model quota lasts for everyone. Please try again later.")
-            return {"ok": True, "events": chat.events[start:], "saved_facts": []}
+            _log(_ip(req), text, blocked="message_rate")
+            return {"ok": True, "events": chat.events[start:], "saved_facts": [], "rate_limited": True}
         _restore_facts(body.get("facts"))
+        chat.client_ip = _ip(req)
+        chat.blocked_reason = None
         start = len(chat.events)
-        await run_in_threadpool(app.run_turn, chat, text)
+        if body.get("stream"):
+            return StreamingResponse(_stream_turn(chat, text, start), media_type="application/x-ndjson",
+                                     headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+        turn = await run_in_threadpool(app.run_turn, chat, text)
+        _log(chat.client_ip, text, turn, chat.blocked_reason)
         events = chat.events[start:]
         saved = [e["args"].get("fact") for e in events
                  if e["type"] == "tool_call" and e["name"] == "memory_write"]
         return {"ok": True, "events": events, "saved_facts": [f for f in saved if f]}
     chat = app.chat(body.get("chat", "main"))
     threading.Thread(target=app.run_turn, args=(chat, text), daemon=True).start()
+    return {"ok": True}
+
+
+def _saved(events):
+    saved = [e["args"].get("fact") for e in events if e["type"] == "tool_call" and e["name"] == "memory_write"]
+    return [f for f in saved if f]
+
+
+def _stream_turn(chat, text, start):
+    """Run the turn in a thread and stream its events as they happen (one JSON per line),
+    so the Browser card and its live view show up while the agent is still working."""
+    box = {}
+
+    def work():
+        try:
+            box["turn"] = app.run_turn(chat, text)
+        except Exception as e:  # noqa: BLE001
+            box["err"] = type(e).__name__
+        finally:
+            with chat.cond:
+                box["done"] = True
+                chat.cond.notify_all()
+
+    threading.Thread(target=work, daemon=True).start()
+    sent = start
+    while True:
+        with chat.cond:
+            while len(chat.events) <= sent and not box.get("done"):
+                chat.cond.wait(timeout=10)
+            new, finished = chat.events[sent:], box.get("done")
+        for e in new:
+            yield json.dumps(e) + "\n"
+        sent += len(new)
+        if finished and sent >= len(chat.events):
+            break
+    _log(chat.client_ip, text, box.get("turn"), chat.blocked_reason or box.get("err"))
+    yield json.dumps({"type": "done", "saved_facts": _saved(chat.events[start:])}) + "\n"
+
+
+@api.post("/api/browser/done")
+async def browser_done(req: Request):
+    """The visitor finished a hand-over. Only reaches the waiting turn when the same server
+    instance handles it; otherwise the turn notices the page moved on, or times out."""
+    from .cloud_browser import DONE
+    b = await req.json()
+    sid = re.sub(r"[^a-f0-9-]", "", str(b.get("session", "")))[:40]
+    if sid:
+        DONE[sid] = True
     return {"ok": True}
 
 

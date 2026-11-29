@@ -17,8 +17,20 @@ DEMO_BROWSE = ("Read one of this demo's built-in pages (paths starting with /dem
                "order page). Live web pages can't be opened here; use web_search for the web.")
 
 
+LIVE_BROWSE = ("Open a public web page in a real cloud browser and read its text. The visitor can "
+               "watch it live. One browser session per message, about 2 minutes, so open few pages. "
+               "Also reads this demo's /demo/ pages.")
+
+
+def live_browser():
+    from .cloud_browser import configured
+    return SERVERLESS and configured()
+
+
 def disabled_tools():
-    return set(SERVERLESS_OFF) if SERVERLESS else set()
+    if not SERVERLESS:
+        return {"browser_action"}  # the local build has its own Playwright browser
+    return set(SERVERLESS_OFF) | (set() if live_browser() else {"browser_action"})
 
 
 def tool_schemas(allowed=None):
@@ -31,10 +43,13 @@ def tool_schemas(allowed=None):
         name = s["function"]["name"]
         if name in off:
             continue
-        if SERVERLESS and name == "browse":
+        if SERVERLESS and name == "browse" and not live_browser():
             s = copy.deepcopy(s)
             s["function"]["description"] = DEMO_BROWSE
             s["function"]["parameters"]["properties"]["url"]["description"] = "a /demo/... path"
+        elif SERVERLESS and name == "browse":
+            s = copy.deepcopy(s)
+            s["function"]["description"] = LIVE_BROWSE
         out.append(s)
     return out
 
@@ -97,8 +112,18 @@ def browse(url, ctx):
     if local is not None:
         return local
     if SERVERLESS:
-        return ("Live web pages can't be opened in this demo (no browser on the host). "
-                "Use web_search for web information, or answer from what you have.")
+        if not live_browser():
+            return ("Live web pages can't be opened in this demo (the live browser is off). "
+                    "Use web_search for web information, or answer from what you have.")
+        from .cloud_browser import for_chat, url_problem
+        bad = url_problem(url)
+        if bad:
+            return f"Refused: {bad}."
+        b, problem = for_chat(ctx["chat"])
+        if not b:
+            return (f"The live browser is unavailable ({problem}). Use web_search instead, and tell the "
+                    "visitor politely that the live browser is resting.")
+        return b.open(url)
     try:
         from .browser import open_page
     except ImportError:
@@ -111,6 +136,21 @@ def browse(url, ctx):
                          text="This page needs you to sign in. Open the live browser to take over.")
         return "The page asks for a sign-in. A takeover card was shown to the user; wait for them."
     return f"Title: {page['title']}\n\n{page['text']}"
+
+
+@tool("Act in the cloud browser opened by browse, on the current page. Actions: read, click "
+      "(target = visible text or CSS selector), type (target = field label, text = what to type), "
+      "press_enter, scroll (target = up or down), back, screenshot (shows the visitor), hand_over "
+      "(lets the visitor take control for sign-ins, payments or anything private; text = why). "
+      "Never type passwords, card numbers or other private details.",
+      action="read | click | type | press_enter | scroll | back | screenshot | hand_over",
+      target="what to act on (optional)", text="text to type, or the reason for hand_over (optional)")
+def browser_action(action, ctx, target="", text=""):
+    from .cloud_browser import for_chat
+    b, _ = for_chat(ctx["chat"], create=False)
+    if not b:
+        return "No browser is open in this message. Call browse with a URL first."
+    return b.act(action, target, text)
 
 
 @tool("Start a background sub-agent on a self-contained task. Its result comes back later.",

@@ -74,13 +74,47 @@ body.open #shade{opacity:1;pointer-events:auto}body.open #drawer{transform:none;
 .file{font:12px ui-monospace,monospace;color:var(--accent);margin:14px 0 4px}
 pre.mem{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,monospace;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0;color:var(--text)}
 .about p{font-size:14.5px;color:var(--muted)}.about b{color:var(--text)}.about a{color:var(--accent)}
+.bcard{border:1px solid var(--line);border-radius:16px;margin:6px 0 10px;background:var(--surface);overflow:hidden;animation:fade .25s}
+.bcard .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:14px}
+.bcard .bh b{font-weight:600}.bcard .bh .dot{width:8px;height:8px;border-radius:50%;background:#3ccf6e;box-shadow:0 0 0 3px rgba(60,207,110,.18);flex:none}
+.bcard.ended .bh .dot{background:var(--muted);box-shadow:none}
+.bcard .bu{flex:1;min-width:0;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcard img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;background:var(--chip);border-top:1px solid var(--line)}
+.bcard .bb{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}.bcard .bb .btn{margin:0}
+.bcard .bnote{padding:0 12px 10px;font-size:13px;color:var(--muted)}
+.bcard.turnyou{border-color:var(--accent)}.bcard.turnyou .bnote{color:var(--text)}
+.bnotice{font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:8px 12px;margin:6px 0}
+#live{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#live.on{display:flex}
+#live .lp{width:min(1100px,100vw);height:min(760px,100dvh);background:var(--bg2);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden}
+#live .lh{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line);font-size:14px}
+#live .lh span{flex:1;min-width:0;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#live .lw{position:relative;flex:1;background:#000}
+#live iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#live .guard{position:absolute;inset:0;cursor:not-allowed}
+#live.ctl .guard{display:none}
+#live .lf{padding:6px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+@media (max-width:699px){#live .lp{border-radius:0;height:100dvh}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (min-width:700px){.col{padding-top:24px}header{padding-left:20px}.sugs{grid-template-columns:1fr 1fr 1fr}}
 @media (max-width:359px){.sugs{grid-template-columns:1fr}.sug{min-height:0}}
-</style></head><body>
+</style>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-KEHDPCNV2D"></script>
+<script>
+/* GA4: BlogLLM's property, every hit tagged site_name=tinymuse, plus the visit's first touch. Message text is never sent. */
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+(function(){var ft=null;try{ft=JSON.parse(sessionStorage.getItem('tm_first_touch')||'null');}catch(e){}
+if(!ft){var q=new URLSearchParams(location.search),ref='';try{var r=document.referrer?new URL(document.referrer):null;if(r&&r.hostname!==location.hostname)ref=r.hostname.replace(/^www\./,'');}catch(e){}
+ft={utm_source:(q.get('utm_source')||'').slice(0,60),utm_medium:(q.get('utm_medium')||'').slice(0,60),utm_campaign:(q.get('utm_campaign')||'').slice(0,80),referrer:ref};try{sessionStorage.setItem('tm_first_touch',JSON.stringify(ft));}catch(e){}}
+var es=ft.utm_source?(ft.utm_source+(ft.utm_medium?' / '+ft.utm_medium:'')):(ft.referrer?ft.referrer+' / referral':'(direct)');
+window.tmFirstTouch={entry_source:es,entry_utm_source:ft.utm_source||'(none)',entry_utm_medium:ft.utm_medium||'(none)',entry_utm_campaign:ft.utm_campaign||'(none)',entry_referrer:ft.referrer||'(direct)'};})();
+gtag('js',new Date());gtag('set',Object.assign({site_name:'tinymuse'},window.tmFirstTouch));
+gtag('config','G-KEHDPCNV2D',Object.assign({site_name:'tinymuse',page_type:'chat'},window.tmFirstTouch));
+window.tmTrack=function(n,p){try{gtag('event',n,Object.assign({site_name:'tinymuse',transport_type:'beacon'},window.tmFirstTouch||{},p||{}));}catch(e){}};
+</script></head><body>
 <header id="hdr">
   <div class="avatar" aria-hidden="true"></div>
   <div class="brand"><b>tinymuse</b><small>your tiny personal agent</small></div>
@@ -103,6 +137,11 @@ pre.mem{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,
   </div>
   <div class="fine" id="fine">Offline demo model. Memory is shared and resets, so don't type anything private.</div>
 </footer>
+<div id="live" role="dialog" aria-label="Live browser"><div class="lp">
+  <div class="lh"><b>Browser</b><span id="liveurl"></span><button class="btn" id="livectl">Take control</button><button class="icon-btn" id="liveclose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="lw"><iframe id="liveframe" title="Live browser" sandbox="allow-same-origin allow-scripts" allow="clipboard-read; clipboard-write"></iframe><div class="guard" title="Tap Take control to use the browser"></div></div>
+  <div class="lf" id="livefoot">Watching live. This is a shared public demo, so never type a real password or card.</div>
+</div></div>
 <div id="shade"></div>
 <aside id="drawer" aria-label="Memory and info">
   <div class="dhead"><b>tinymuse</b><button class="icon-btn" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -112,14 +151,15 @@ pre.mem{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,
 <script>
 /*TM_CONFIG*/
 const SERVERLESS = !!window.TM_SERVERLESS;
-if (window.TM_REAL && document.getElementById('fine')) document.getElementById('fine').textContent = "Real model on a free quota, 10 messages an hour. Memory is shared and resets, so don't type anything private.";
+if (window.TM_REAL && document.getElementById('fine')) document.getElementById('fine').textContent = "Real model on a free quota, 10 messages an hour. " + (window.TM_BROWSER ? "Live browser on (3 sessions a day). " : "Live browser is off. ") + "Memory is shared and resets, so don't type anything private.";
 const $ = id => document.getElementById(id);
 const log = $('log'), scroller = $('scroll'), ta = $('t'), sendBtn = $('send');
 const SUGS = [
   ["Remember something", "remember that I like green tea", "Saves a fact to a markdown memory file"],
   ["Recall it", "what do I like to drink?", "Searches memory and cites the line"],
   ["Track my order", "where is my bike order?", "Runs the order-tracking skill"],
-  ["Skills", "what skills do you have?", "Skills are markdown playbooks"],
+  window.TM_BROWSER ? ["Use a browser", "open news.ycombinator.com and tell me the top 3 stories", "Opens a real browser you can watch live"]
+    : ["Skills", "what skills do you have?", "Skills are markdown playbooks"],
   ["Search the web", "what's the latest AI news today?", "Searches the web and cites sources"],
   ["Risky action", "email lena@example.com that I'm running late", "Shows the approval rule"],
 ];
@@ -149,7 +189,7 @@ function md(s) {
 function scrollDown() { requestAnimationFrame(() => scroller.scrollTo({top: scroller.scrollHeight, behavior: 'smooth'})); }
 scroller.addEventListener('scroll', () => $('hdr').classList.toggle('scrolled', scroller.scrollTop > 4));
 $('sugs').innerHTML = SUGS.map((s, i) => `<button class="sug" data-i="${i}"><b>${esc(s[0])}</b><span>${esc(s[2])}</span></button>`).join('');
-$('sugs').onclick = e => { const b = e.target.closest('.sug'); if (b) send(SUGS[b.dataset.i][1]); };
+$('sugs').onclick = e => { const b = e.target.closest('.sug'); if (b) { tmTrack('suggestion_click', {suggestion: SUGS[b.dataset.i][0]}); send(SUGS[b.dataset.i][1], 'suggestion'); } };
 let cur = null;
 function newTurn(text) {
   $('welcome')?.remove();
@@ -159,11 +199,16 @@ function newTurn(text) {
 }
 const LABEL = {memory_write: 'Saved to memory', memory_search: 'Searched memory', skill_search: 'Looked up a skill',
   browse: 'Read a page', send_email: 'Tried to send an email', schedule_job: 'Tried to schedule a job',
-  spawn_subagent: 'Started a sub-agent', ask_options: 'Offered choices', web_search: 'Searched the web'};
+  spawn_subagent: 'Started a sub-agent', ask_options: 'Offered choices', web_search: 'Searched the web',
+  browser_action: 'Used the browser'};
+const ACT = {read: 'Read the page', click: 'Clicked', type: 'Typed', press_enter: 'Pressed Enter', scroll: 'Scrolled',
+  back: 'Went back', screenshot: 'Took a screenshot', hand_over: 'Handed control to you'};
 function argText(name, a) {
   if (name === 'memory_write') return a.fact; if (name === 'memory_search' || name === 'skill_search' || name === 'web_search') return a.query;
   if (name === 'browse') return a.url; if (name === 'send_email') return `to ${a.to}: ${a.body}`;
-  if (name === 'schedule_job') return `${a.cron} · ${a.task}`; return JSON.stringify(a);
+  if (name === 'schedule_job') return `${a.cron} · ${a.task}`;
+  if (name === 'browser_action') { const act = String(a.action || '').toLowerCase(); return (ACT[act] || act) + (a.target ? ': ' + a.target : '') + (a.text && act === 'type' ? ' "' + String(a.text).slice(0, 60) + '"' : ''); }
+  if (name === 'ask_options') return a.question || ''; return Object.values(a).join(' · ');
 }
 function workBlock(t) {
   if (t.steps) return t.steps;
@@ -188,6 +233,7 @@ function render(e, t) {
     const s = document.createElement('div'); s.className = 'step';
     s.innerHTML = `<b>${esc(LABEL[e.name] || e.name)}</b><div>${esc(argText(e.name, e.args || {}))}</div>`;
     w.querySelector('.steps').appendChild(s); setWorkLabel(t, false);
+    tmTrack('tool_used', {tool_name: e.name}); if (e.name === 'web_search') tmTrack('web_search_used', {});
   } else if (e.type === 'tool_result') {
     const steps = t.steps?.querySelectorAll('.step'); const s = steps && steps[steps.length - 1];
     if (s) { const r = document.createElement('div'); const full = String(e.text).replace(/\s+/g, ' '); r.textContent = '→ ' + (full.length > 160 ? full.slice(0, 160) + '…' : full); s.appendChild(r);
@@ -206,20 +252,87 @@ function render(e, t) {
     const d = document.createElement('div'); d.className = 'opts';
     e.options.forEach(o => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = o; b.onclick = () => send(o); d.appendChild(b); });
     t.body.appendChild(d);
+  } else if (e.type === 'browser_live') {
+    browserCard(t, e);
+  } else if (e.type === 'browser_page') {
+    const c = $('bc-' + e.session); if (c) { c.querySelector('.bu').textContent = e.title ? e.title + ' · ' + e.url : e.url || ''; c.dataset.url = e.url || ''; }
+  } else if (e.type === 'browser_shot') {
+    const c = $('bc-' + e.session); if (c) { let im = c.querySelector('img'); if (!im) { im = document.createElement('img'); im.alt = 'Browser screenshot'; c.querySelector('.bh').after(im); } im.src = e.image; }
+  } else if (e.type === 'takeover') {
+    const c = $('bc-' + e.session);
+    if (c) { c.classList.add('turnyou'); c.querySelector('.bnote').textContent = e.text;
+      const bb = c.querySelector('.bb'); if (!bb.querySelector('.done')) { const d = document.createElement('button'); d.className = 'btn done'; d.textContent = "I'm done";
+        d.onclick = () => { post('/api/browser/done', {session: e.session}); d.disabled = true; d.textContent = 'Continuing…'; closeLive(); }; bb.appendChild(d); } }
+    tmTrack('browser_handover', {});
+  } else if (e.type === 'browser_closed') {
+    const c = $('bc-' + e.session);
+    if (c) { c.classList.add('ended'); c.classList.remove('turnyou'); c.querySelector('.bh b').textContent = 'Browser · ended';
+      c.querySelectorAll('.bb button').forEach(b => b.remove()); c.querySelector('.bnote').textContent = 'The session has closed. Last screenshot above.'; }
+    if (liveSession === e.session) closeLive();
+    tmTrack('browser_session_ended', {duration_s: e.seconds || 0});
+  } else if (e.type === 'browser_off') {
+    const d = document.createElement('div'); d.className = 'bnotice'; d.textContent = 'Live browser unavailable: ' + e.text + '. Using web search instead.'; t.body.appendChild(d);
+    tmTrack('rate_limited', {limit_type: 'browser', reason: e.reason});
+  } else if (e.type === 'status' && e.kind === 'model_error') {
+    tmTrack('model_error', {error_type: String(e.code || 'unknown')});
   } else if (e.type === 'job_message') {
     const nt = newTurnBot(); render({type: 'message', role: 'assistant', text: 'Scheduled job: ' + e.text}, nt);
   }
   scrollDown();
 }
+let liveSession = null;
+function browserCard(t, e) {
+  const c = document.createElement('div'); c.className = 'bcard'; c.id = 'bc-' + e.session;
+  c.innerHTML = `<div class="bh"><i class="dot"></i><b>Browser</b><span class="bu">Starting…</span></div><div class="bnote">Live now. About ${Math.round((e.seconds || 120) / 60)} minutes max.</div><div class="bb"><button class="btn go">Watch live</button><button class="btn">Take control</button></div>`;
+  const [w, k] = c.querySelectorAll('.bb button');
+  w.onclick = () => { openLive(e, false); tmTrack('browser_watch_live', {}); };
+  k.onclick = () => { openLive(e, true); tmTrack('browser_take_control', {via: 'card'}); };
+  const work = t.body.querySelector('details.work'); (work ? work.after(c) : t.body.prepend(c));
+  tmTrack('browser_session_started', {});
+}
+function openLive(e, control) {
+  liveSession = e.session; const L = $('live');
+  if ($('liveframe').dataset.src !== e.live) { $('liveframe').src = e.live; $('liveframe').dataset.src = e.live; }
+  $('liveurl').textContent = ($('bc-' + e.session)?.dataset.url) || '';
+  setControl(control); L.classList.add('on');
+}
+function setControl(on) {
+  $('live').classList.toggle('ctl', on);
+  $('livectl').textContent = on ? 'Just watch' : 'Take control';
+  $('livefoot').textContent = on ? "You're driving. The agent may also act. This is a shared public demo, so never type a real password or card."
+    : 'Watching live. This is a shared public demo, so never type a real password or card.';
+}
+function closeLive() { $('live').classList.remove('on'); liveSession = null; $('liveframe').src = 'about:blank'; $('liveframe').dataset.src = ''; }
+$('livectl').onclick = () => { const on = !$('live').classList.contains('ctl'); setControl(on); if (on) tmTrack('browser_take_control', {via: 'panel'}); };
+$('liveclose').onclick = closeLive;
 function newTurnBot() { const t = document.createElement('div'); t.className = 'turn'; t.innerHTML = '<div class="bot"><div class="avatar sm"></div><div class="body"></div></div>'; log.appendChild(t); return {el: t, body: t.querySelector('.body'), steps: null, n: 0}; }
 async function post(u, b) { return fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); }
-let busy = false;
-async function send(text) {
+let busy = false, sentCount = 0;
+async function send(text, via) {
   text = String(text).trim(); if (!text || busy) return;
   busy = true; updateSend(); const t = newTurn(text);
+  sentCount++; tmTrack('chat_message_sent', {message_count: sentCount, message_length: text.length, via: via || 'typed'});
   try {
-    const r = await post('/api/send', {chat: 'main', session, text, facts});
+    const r = await post('/api/send', {chat: 'main', session, text, facts, stream: SERVERLESS});
+    if (SERVERLESS && (r.headers.get('content-type') || '').includes('ndjson')) {
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', gotMsg = false;
+      for (;;) {
+        const {value, done} = await reader.read(); if (done) break;
+        buf += dec.decode(value, {stream: true}); let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+          let e; try { e = JSON.parse(line); } catch { continue; }
+          if (e.type === 'done') { if (e.saved_facts?.length) { facts = facts.concat(e.saved_facts).slice(-20); sessionStorage.setItem('tm-facts', JSON.stringify(facts)); } continue; }
+          if (e.type === 'message' && e.role === 'user') continue;
+          if (e.type === 'message') gotMsg = true;
+          render(e, t);
+        }
+      }
+      if (!gotMsg) render({type: 'message', role: 'assistant', text: 'Something went wrong. Try again.'}, t);
+      return;
+    }
     const j = await r.json();
+    if (j.rate_limited) tmTrack('rate_limited', {limit_type: 'messages'});
     if (SERVERLESS) {
       const evs = (j.events || []).filter(e => !(e.type === 'message' && e.role === 'user'));
       for (const e of evs) { render(e, t); if (e.type === 'tool_call') await new Promise(r => setTimeout(r, 260)); }
@@ -247,16 +360,17 @@ ta.addEventListener('focus', () => setTimeout(scrollDown, 300));
 $('newchat').onclick = () => { session = Math.random().toString(36).slice(2, 14); sessionStorage.setItem('tm-session', session); sessionStorage.removeItem('tm-facts'); location.reload(); };
 let tab = 'mem';
 const drawerOpen = () => document.body.classList.contains('open');
-$('menu').onclick = () => { document.body.classList.add('open'); loadDrawer(); };
+$('menu').onclick = () => { document.body.classList.add('open'); loadDrawer(); tmTrack('drawer_open', {tab}); };
 $('close').onclick = $('shade').onclick = () => document.body.classList.remove('open');
-document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('open'); });
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); loadDrawer(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('live').classList.contains('on')) closeLive(); else document.body.classList.remove('open'); } });
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; tmTrack('drawer_open', {tab}); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); loadDrawer(); });
 async function loadDrawer() {
   const d = $('dbody');
   if (tab === 'about') {
     d.innerHTML = `<div class="about"><p><b>tinymuse</b> is a personal AI agent in about 800 lines of Python: an agent loop, markdown memory with search, web search with cited sources, skills, approvals for risky tools, a secrets vault, sub-agents and a scheduler.</p>
-    <p><b>Tools:</b> memory_search, memory_write, web_search (up to 2 searches a message), skill_search, browse, ask_options, send_email (risky), schedule_job, spawn_subagent.</p>
-    ${window.TM_REAL ? `<p>This public demo runs a real model (<b>${window.TM_MODEL || 'an OpenAI-compatible model'}</b>) on a free quota, capped at 10 messages an hour per visitor. It picks its own tools. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>` : `<p>This public demo runs a tiny <b>offline stand-in model</b> with no API key. It matches what you type to a tool, so it understands a handful of requests, not everything. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>`}
+    <p><b>Tools:</b> memory_search, memory_write, web_search (up to 2 searches a message), skill_search, browse and browser_action (a real cloud browser), ask_options, send_email (risky), schedule_job, spawn_subagent.</p>
+    ${window.TM_BROWSER ? `<p><b>Live browser:</b> when a request needs a web page, tinymuse opens a real Chrome in the cloud (Browserbase). A Browser card appears: tap <b>Watch live</b> to see it work, or <b>Take control</b> to drive it yourself. It never types passwords or card numbers; it hands control to you instead. Limits: one session per message, about 2 minutes each, 3 a day per visitor. Sessions aren't recorded.</p>` : `<p><b>Live browser:</b> off on this deployment, so browse only reads the built-in demo pages.</p>`}
+    ${window.TM_REAL ? `<p>This public demo runs a real model (<b>${window.TM_MODEL || 'an OpenAI-compatible model'}</b>) on a free quota, capped at 10 messages an hour per visitor. It picks its own tools. The scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>` : `<p>This public demo runs a tiny <b>offline stand-in model</b> with no API key. It matches what you type to a tool, so it understands a handful of requests, not everything. The browser, scheduler and sub-agents only run when you host it yourself, and risky actions are always blocked here.</p>`}
     <p>Code: <a href="https://github.com/NafiGit/tinymuse" target="_blank" rel="noopener">github.com/NafiGit/tinymuse</a><br>Series: <a href="https://blogllm.com/series/how-muse-works-and-how-to-build-one" target="_blank" rel="noopener">How Muse works, on BlogLLM</a></p>
     <p>Independent rebuild for learning. Not Meta's code.</p></div>`; return;
   }
