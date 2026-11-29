@@ -6,7 +6,8 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 
 from . import scheduler
 from .agent import App
@@ -17,28 +18,43 @@ api = FastAPI()
 UI = Path(__file__).parent / "ui.html"
 DEMO = Path(__file__).parent / "demo"
 reactions = {}
+# On a serverless host (Vercel) there are no long-lived threads or open streams,
+# so a turn runs inside the request and its events come back in the response.
+SERVERLESS = os.environ.get("TINYMUSE_SERVERLESS") == "1"
+DEMO_NOTE = ('<div style="padding:8px 14px;font-size:12px;color:#9a98a2;border-bottom:1px solid #2a2d3c">'
+             'Public demo with a fake offline model. Memory is shared with other visitors and resets '
+             'when the server restarts, so do not type anything private. Try "remember that I like green tea", '
+             'then "recall green tea".</div>')
 
 
 @api.on_event("startup")
 def _start():
-    scheduler.start(app)
+    if not SERVERLESS:
+        scheduler.start(app)
 
 
 @api.get("/", response_class=HTMLResponse)
 def index():
-    return UI.read_text()
+    html = UI.read_text()
+    return html.replace("<main>", "<main>" + DEMO_NOTE, 1) if SERVERLESS else html
 
 
 @api.post("/api/send")
 async def send(req: Request):
     body = await req.json()
     chat = app.chat(body.get("chat", "main"))
+    if SERVERLESS:
+        start = len(chat.events)
+        await run_in_threadpool(app.run_turn, chat, str(body["text"])[:500])
+        return {"ok": True, "events": chat.events[start:]}
     threading.Thread(target=app.run_turn, args=(chat, body["text"]), daemon=True).start()
     return {"ok": True}
 
 
 @api.get("/api/stream/{cid}")
 async def stream(cid: str, after: int = -1):
+    if SERVERLESS:
+        return Response(status_code=204)  # 204 tells EventSource not to reconnect
     chat = app.chat(cid)
 
     async def gen():

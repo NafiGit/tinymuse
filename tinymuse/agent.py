@@ -96,6 +96,11 @@ class App:
         chat.emit("tool_call", name=call["name"], args=call["args"])
         if not spec:
             return f"error: no tool named {call['name']}"
+        if spec["risky"] and os.environ.get("TINYMUSE_SERVERLESS") == "1":
+            msg = (f"{call['name']} needs an approval card, which only works on the long-running "
+                   "server. This public demo denies risky actions; run tinymuse locally to try approvals.")
+            chat.emit("tool_result", name=call["name"], text=msg)
+            return msg
         if spec["risky"]:
             card = self.approvals.request(call)
             chat.emit("approval", id=card["id"], name=call["name"], args=call["args"])

@@ -57,7 +57,7 @@ function render(e){
 async function refresh(){const m=await (await fetch('/api/memory')).json();
  document.getElementById('mem').innerHTML=Object.entries(m).map(([k,v])=>`<div class="tag">${esc(k)}</div><pre class="mem">${esc(v)}</pre>`).join('');
  const j=await (await fetch('/api/jobs')).json();document.getElementById('jobs').innerHTML=j.map(x=>`<div class="job"><b>${esc(x.cron)}</b> next ${esc(x.next)}<br>${esc(x.task)}</div>`).join('')||'<div class="tag">none</div>'}
-function send(text){post('/api/send',{chat,text})}
+async function send(text){const r=await post('/api/send',{chat,text});const j=await r.json().catch(()=>({}));(j.events||[]).forEach(render)}
 document.getElementById('f').onsubmit=ev=>{ev.preventDefault();const t=document.getElementById('t');if(t.value.trim())send(t.value);t.value=''};
 new EventSource('/api/stream/'+chat).onmessage=m=>render(JSON.parse(m.data));refresh();
 </script></body></html>

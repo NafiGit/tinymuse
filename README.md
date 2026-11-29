@@ -28,7 +28,7 @@ It is not Meta's code, and the real implementation may differ and change.
 
 ```bash
 pip install -r requirements.txt
-playwright install chromium   # only needed for the browse tool
+pip install -r requirements-browser.txt && playwright install chromium   # only for the browse tool
 
 ./reset_home.sh                 # fresh copy of the example user's home
 
@@ -43,6 +43,24 @@ TINYMUSE_HOME=home uvicorn tinymuse.server:api --port 8765
 
 `CHROMIUM_PATH` can point the browse tool at a specific Chromium binary.
 The example home belongs to a made-up user, Maya Chen. All data in it is invented.
+
+## Live demo
+
+**https://tinymuse.vercel.app** runs on Vercel with the offline fake model, so it needs no API key.
+Try "remember that I like green tea", then "recall green tea".
+
+Honest limits of the demo:
+
+- The model is the deterministic fake one. It picks tools by keyword, it does not think.
+- Memory lives in `/tmp` on the serverless instance. It is shared by every visitor and resets on a cold start,
+  and two requests can land on different instances, so a recall can miss a fact you just saved.
+- No browser (no Chromium on the host), no scheduler and no sub-agents (nothing runs after a request ends),
+  and risky tools like `send_email` are denied because approval cards need the long-running server.
+- Run it locally with `uvicorn` for the full set.
+
+`app.py` is the Vercel entrypoint. It copies `example-home/` to `/tmp` and sets `MODEL=fake` and
+`TINYMUSE_SERVERLESS=1`. To use a real model there, set `MODEL`, `LLM_BASE_URL`, `LLM_API_KEY` and
+`LLM_MODEL` as environment variables in the Vercel project.
 
 ## License
 

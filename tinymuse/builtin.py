@@ -1,10 +1,14 @@
 """The built-in tools."""
 import json
+import os
 import threading
 from datetime import datetime
 from pathlib import Path
 
 from .tools import tool
+
+SERVERLESS = os.environ.get("TINYMUSE_SERVERLESS") == "1"
+OFF = "{} is turned off in the serverless demo ({}). Run tinymuse locally to try it."
 
 
 @tool("Search the user's memory files. Returns lines with citations.", query="words to look for")
@@ -41,7 +45,12 @@ def ask_options(question, options, ctx):
 
 @tool("Open a web page in the agent's browser and read its text.", url="https://...")
 def browse(url, ctx):
-    from .browser import open_page
+    if SERVERLESS:
+        return OFF.format("The browser", "no Chromium on the host")
+    try:
+        from .browser import open_page
+    except ImportError:
+        return "The browser needs Playwright: pip install -r requirements-browser.txt && playwright install chromium"
     page = open_page(url, ctx["app"].home / "shots")
     ctx["chat"].emit("browser", url=url, title=page["title"], shot=page["shot"],
                      login=page["needs_login"])
@@ -55,6 +64,8 @@ def browse(url, ctx):
 @tool("Start a background sub-agent on a self-contained task. Its result comes back later.",
       task="everything the sub-agent needs to know")
 def spawn_subagent(task, ctx):
+    if SERVERLESS:
+        return OFF.format("Sub-agents", "no background threads after a request ends")
     from .subagents import spawn
     sid = spawn(ctx["app"], ctx["chat"], task)
     return f"sub-agent {sid} started; its result will arrive as a handoff"
@@ -63,6 +74,8 @@ def spawn_subagent(task, ctx):
 @tool("Schedule a job. cron is a 5-field cron expression in the user's timezone.",
       cron="e.g. '0 9 * * *'", task="what the job should do when it fires")
 def schedule_job(cron, task, ctx):
+    if SERVERLESS:
+        return OFF.format("The scheduler", "nothing stays awake to fire jobs")
     from .scheduler import add_job
     job = add_job(ctx["app"], cron, task, ctx["chat"].id)
     return f"job {job['id']} scheduled; next run {job['next']}"
