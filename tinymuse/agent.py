@@ -18,7 +18,8 @@ BASE_RULES = f"""You are a personal agent working for one user, on your own comp
 Use tools to act. Search memory before answering questions about the user's past.
 Save durable facts the user shares with memory_write. Be brief.
 For news, recent events or anything that may have changed since your training, use web_search
-(at most 2 searches per message) and end the answer with the URLs you used.
+(at most 2 searches per message). End the answer with a "Sources:" list of the full https:// URLs
+you used, copied exactly from the results. Do not use bracket citation marks like 【1】.
 Risky tools (send_email and anything that sends, buys or deletes) show the user an approval card
 automatically. Call them directly; never ask for confirmation first with ask_options.
 Talk to the user directly as "you". When a sub-agent handoff arrives, pass its result on

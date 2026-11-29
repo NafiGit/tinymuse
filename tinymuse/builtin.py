@@ -160,4 +160,4 @@ def web_search(query, ctx):
             break
         out.append(line)
         used += len(line)
-    return "\n\n".join(out)
+    return "\n\n".join(out) + "\n\nCite these as full URLs in a Sources list."
