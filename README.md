@@ -1,0 +1,49 @@
+# tinymuse
+
+A tiny personal AI agent in about 760 lines of Python. It is the companion code for the BlogLLM series
+[How Muse works, and how to build one](https://blogllm.com/series/how-muse-works-and-how-to-build-one).
+
+Each file is one idea from a real personal agent, kept small enough to read in one sitting:
+
+| File | Idea |
+| --- | --- |
+| `agent.py` | The agent loop: model, tool calls, results, repeat until it answers |
+| `context.py` | Context files (SOUL, USER, MEMORY, AGENTS) injected into every conversation |
+| `memory.py` | Daily memory notes plus full-text search with citations |
+| `tools.py`, `builtin.py` | Tool registry and the built-in tools |
+| `approvals.py` | Approval cards for risky actions like sending email |
+| `vault.py` | Secrets the model only sees as handles (`vault:smtp`) |
+| `fence.py` | Fencing outside content so pages cannot give the agent orders |
+| `skills.py` | Skills as markdown playbooks the agent reads on demand |
+| `connectors.py` | Talking to a tool server (MCP-style JSON-RPC) |
+| `subagents.py` | Background sub-agents that hand results back |
+| `scheduler.py` | Cron jobs that wake the agent later |
+| `browser.py` | A Playwright browser tool |
+| `server.py`, `ui.html` | Web chat with live events, approvals and reactions |
+
+This is an independent rebuild based on observing Muse from the inside in November 2026.
+It is not Meta's code, and the real implementation may differ and change.
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+playwright install chromium   # only needed for the browse tool
+
+./reset_home.sh                 # fresh copy of the example user's home
+
+# Offline, no API key (deterministic fake model, good for tests)
+MODEL=fake TINYMUSE_HOME=home python cli.py "remember that I like green tea" "recall green tea"
+
+# Any OpenAI-compatible endpoint
+export LLM_BASE_URL=https://api.openai.com/v1 LLM_API_KEY=... LLM_MODEL=gpt-4o-mini
+TINYMUSE_HOME=home uvicorn tinymuse.server:api --port 8765
+# open http://127.0.0.1:8765
+```
+
+`CHROMIUM_PATH` can point the browse tool at a specific Chromium binary.
+The example home belongs to a made-up user, Maya Chen. All data in it is invented.
+
+## License
+
+MIT
